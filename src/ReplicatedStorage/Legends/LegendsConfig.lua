@@ -74,6 +74,8 @@ Config.TITLES = {
 	{ Id = "ChampionBatch",   Name = "Champion Batch",   Color = Color3.fromRGB(255, 215, 0),   Desc = "Win 3 Patintero Dash matches.", Stat = "DashWins", Goal = 3 },
 	{ Id = "FashionIcon",     Name = "Fashion Icon",     Color = Color3.fromRGB(255, 130, 220), Desc = "Wear 4 different uniforms from the Uniform Gallery.", Set = "Outfits", Goal = 4 },
 	{ Id = "CampusExplorer",  Name = "Campus Explorer",  Color = Color3.fromRGB(120, 230, 140), Desc = "Visit all 7 parts of the campus.", Set = "Areas", Goal = 7 },
+	{ Id = "Bookworm",        Name = "Bookworm",         Color = Color3.fromRGB(110, 215, 255), Desc = "Return 15 points of books in Quiet Please! (golden books count 3).", Stat = "BooksReturned", Goal = 15 },
+	{ Id = "LibraryNinja",    Name = "Library Ninja",    Color = Color3.fromRGB(170, 120, 255), Desc = "Win 3 rounds of Quiet Please! (with at least 5 points).", Stat = "QuietWins", Goal = 3 },
 	{ Id = "ReunionRegular",  Name = "Reunion Regular",  Color = Color3.fromRGB(255, 180, 100), Desc = "Come to the reunion on 3 different days.", Set = "Days", Goal = 3 },
 }
 
