@@ -27,5 +27,16 @@ Added 2026-12-07 (place version 21). Works like Red Light, Green Light.
 - `ServerStorage.MapTools.LibraryDecor` (already run, place v22): book spine stripes (children of each Book), shelf category plaques, and `Library.Decor` (circulation desk, card catalog, reading lamps, globe, posters, clock, bulletin board, book stacks). `undo()` removes them.
 - Chairs at the reading tables were turned to face the table, and bean bag seats now face the coffee table and sit a little higher (original CFrame saved in the `OrigCFrame` attribute).
 
-## Lobby music
-`StarterPlayerScripts.LobbyMusicClient` plays "Sunny Side" and "Sunshine Strum" (Roblox Creator Store, verified DistrokidOfficial uploads that Roblox licenses for use in experiences) while you are in the lobby, fading in and out. The "♪ Music: On/Off" button under My Locker turns it off for you.
+## Lobby and canteen sound
+`StarterPlayerScripts.LobbyMusicClient` plays background sound in two zones and fades it in and out:
+- Lobby: "Sunny Side" and "Sunshine Strum" (verified DistrokidOfficial uploads that Roblox licenses for use in experiences).
+- Canteen: "Day Off" (APM Music) played softly, plus a dining-room chatter and plates loop (ProSoundEffects, id 9119445848).
+The "♪ Music: On/Off" button under My Locker shows in both zones and turns all of it off for you.
+
+## Canteen NPCs (place v23)
+`ServerScriptService.CanteenNPCServer` builds `Cafeteria.CanteenNPCs` when the game starts:
+- Ate Nena and Manang Lorna stand behind the food counter on a low wooden step, wearing a hairnet and apron. Press **E (Talk)** near them and they say a Taglish line and wave.
+- 10 batchmates in white uniform tops sit at the tables (at most 3 per table, random seats each server), and speech bubbles pop up every 4 to 8 seconds.
+- NPCs can't be pushed and don't block players (their parts don't collide).
+- All 48 canteen seats were turned to face their table (original CFrame saved in the `OrigCFrame` attribute).
+Names, lines and the number of seated batchmates are at the top of the script.

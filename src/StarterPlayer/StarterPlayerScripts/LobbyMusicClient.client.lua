@@ -1,82 +1,132 @@
 --[[
   LobbyMusicClient  (LocalScript in StarterPlayerScripts)
   ---------------------------------------------------------------
-  Plays cheerful background music while you are in the LOBBY.
-  - The music fades in when you walk into the lobby and fades out when you leave.
-  - The tracks take turns (one ends, the next one starts).
-  - The "Music: On / Off" button on the left turns it off just for you.
+  Background sound for two places:
+   - LOBBY: cheerful music.
+   - CANTEEN: soft music plus the sound of people chatting and plates clinking.
+  - The sound fades in when you walk in and fades out when you leave.
+  - The songs take turns (one ends, the next one starts).
+  - The "Music: On / Off" button on the left turns it all off just for you.
 
-  WHY THE MUSIC IS SAFE TO USE:
-  The tracks come from Roblox's Creator Store, uploaded by the verified
-  "DistrokidOfficial" account. Roblox licenses these songs so any Roblox
-  experience may play them. They may only be used inside Roblox.
+  WHY THE SOUNDS ARE SAFE TO USE:
+  Everything comes from Roblox's Creator Store, uploaded by verified accounts
+  ("DistrokidOfficial", "APMOfficial" and "ProSoundEffects"). Roblox licenses
+  these so any Roblox experience may play them. They may only be used inside Roblox.
 
-  To change songs, put other Creator Store audio ids in TRACKS below.
+  To change songs, put other Creator Store audio ids in ZONES below.
 ]]
 
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
-local TRACKS = {
-	{ Id = 75731310700627, Name = "Sunny Side" },
-	{ Id = 121626073601812, Name = "Sunshine Strum" },
-}
-local VOLUME = 0.3          -- 0 = silent, 1 = loud
 local FADE_TIME = 1.5       -- seconds to fade in / out
 
--- the lobby area (the front building with the spawn, plus the front yard)
-local LOBBY_MIN = Vector3.new(-33, -10, 59)
-local LOBBY_MAX = Vector3.new(33, 60, 141)
+local ZONES = {
+	Lobby = {
+		-- the front building with the spawn, plus the front yard
+		Min = Vector3.new(-33, -10, 59), Max = Vector3.new(33, 60, 141),
+		Volume = 0.3,
+		Tracks = {
+			{ Id = 75731310700627, Name = "Sunny Side" },
+			{ Id = 121626073601812, Name = "Sunshine Strum" },
+		},
+	},
+	Canteen = {
+		Min = Vector3.new(-70, -10, -40), Max = Vector3.new(-10, 60, 40),
+		Volume = 0.18,
+		Tracks = {
+			{ Id = 1836905105, Name = "Day Off" },
+		},
+		Ambience = { Id = 9119445848, Volume = 0.35 }, -- dining room chatter + plates
+	},
+}
 
 local player = Players.LocalPlayer
 
-local sound = Instance.new("Sound")
-sound.Name = "LobbyMusic"
-sound.Volume = 0
-sound.Looped = false
-sound.Parent = SoundService
+local music = Instance.new("Sound")
+music.Name = "ZoneMusic"
+music.Volume = 0
+music.Looped = false
+music.Parent = SoundService
 
+local ambience = Instance.new("Sound")
+ambience.Name = "ZoneAmbience"
+ambience.Volume = 0
+ambience.Looped = true
+ambience.Parent = SoundService
+
+local zoneName = nil
 local trackIndex = 1
-local inLobby = false
 local musicOn = true
-local fadeTween
+local tweens = {}
 
-local function loadTrack(i)
-	trackIndex = i
-	sound.SoundId = "rbxassetid://" .. TRACKS[i].Id
-	sound.TimePosition = 0
-end
-
-local function fadeTo(volume, thenStop)
-	if fadeTween then fadeTween:Cancel() end
-	fadeTween = TweenService:Create(sound, TweenInfo.new(FADE_TIME, Enum.EasingStyle.Sine), { Volume = volume })
-	fadeTween:Play()
-	if thenStop then
-		local t = fadeTween
+local function fade(sound, volume, thenPause)
+	if tweens[sound] then tweens[sound]:Cancel() end
+	local t = TweenService:Create(sound, TweenInfo.new(FADE_TIME, Enum.EasingStyle.Sine), { Volume = volume })
+	tweens[sound] = t
+	t:Play()
+	if thenPause then
 		t.Completed:Connect(function(state)
 			if state == Enum.PlaybackState.Completed then sound:Pause() end
 		end)
 	end
 end
 
+local function loadTrack(zone, i)
+	trackIndex = i
+	music.SoundId = "rbxassetid://" .. zone.Tracks[i].Id
+	music.TimePosition = 0
+end
+
+-- swap sounds when you walk into another zone
+local function enterZone(name)
+	local zone = name and ZONES[name]
+	if zone then
+		local sameList = false
+		for _, t in ipairs(zone.Tracks) do
+			if music.SoundId == "rbxassetid://" .. t.Id then sameList = true end
+		end
+		if not sameList then
+			music:Stop()
+			loadTrack(zone, 1)
+			music.Volume = 0
+		end
+		if zone.Ambience then
+			local id = "rbxassetid://" .. zone.Ambience.Id
+			if ambience.SoundId ~= id then
+				ambience:Stop(); ambience.SoundId = id; ambience.Volume = 0
+			end
+		end
+	end
+end
+
 local function update()
-	local shouldPlay = inLobby and musicOn
-	if shouldPlay then
-		if not sound.IsPlaying then sound:Resume() end
-		fadeTo(VOLUME, false)
+	local zone = zoneName and ZONES[zoneName]
+	if zone and musicOn then
+		if not music.IsPlaying then
+			if music.TimePosition > 0 then music:Resume() else music:Play() end
+		end
+		fade(music, zone.Volume, false)
+		if zone.Ambience then
+			if not ambience.IsPlaying then ambience:Play() end
+			fade(ambience, zone.Ambience.Volume, false)
+		else
+			fade(ambience, 0, true)
+		end
 	else
-		fadeTo(0, true)
+		fade(music, 0, true)
+		fade(ambience, 0, true)
 	end
 end
 
 -- next song when one finishes
-sound.Ended:Connect(function()
-	loadTrack(trackIndex % #TRACKS + 1)
-	if inLobby and musicOn then sound:Play() end
+music.Ended:Connect(function()
+	local zone = zoneName and ZONES[zoneName]
+	if not zone then return end
+	loadTrack(zone, trackIndex % #zone.Tracks + 1)
+	if musicOn then music:Play() end
 end)
-
-loadTrack(1)
 
 -- On / Off button (under the Titles and My Locker buttons)
 local gui = Instance.new("ScreenGui")
@@ -112,21 +162,27 @@ button.Activated:Connect(function()
 	update()
 end)
 
--- check where the player is
-local function isInLobby()
+-- which zone is the player in?
+local function currentZone()
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not root then return false end
+	if not root then return nil end
 	local p = root.Position
-	return p.X >= LOBBY_MIN.X and p.X <= LOBBY_MAX.X and p.Y >= LOBBY_MIN.Y and p.Y <= LOBBY_MAX.Y
-		and p.Z >= LOBBY_MIN.Z and p.Z <= LOBBY_MAX.Z
+	for name, z in pairs(ZONES) do
+		if p.X >= z.Min.X and p.X <= z.Max.X and p.Y >= z.Min.Y and p.Y <= z.Max.Y
+			and p.Z >= z.Min.Z and p.Z <= z.Max.Z then
+			return name
+		end
+	end
+	return nil
 end
 
 while true do
-	local now = isInLobby()
-	if now ~= inLobby then
-		inLobby = now
-		button.Visible = now
+	local now = currentZone()
+	if now ~= zoneName then
+		zoneName = now
+		button.Visible = now ~= nil
+		enterZone(now)
 		update()
 	end
 	task.wait(0.3)
