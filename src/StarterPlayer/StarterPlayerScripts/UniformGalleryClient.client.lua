@@ -7,7 +7,7 @@
   1. When the player uses a "Preview & Wear" prompt (E key, tap, or the
      controller button), it opens a preview window with a slowly turning
      copy of that display character, the uniform's name and style.
-  2. Buttons: Wear Uniform, Restore My Outfit, Cancel. They work with mouse,
+  2. Buttons: Wear Uniform, Wear Complete Look, Restore My Avatar, Cancel. They work with mouse,
      touch and controller (B closes the window on a controller).
   3. It ASKS the server to change clothes; the server decides. Then it shows
      a short message saying what happened.
@@ -106,13 +106,13 @@ viewport.CurrentCamera = camera
 
 local nameLabel = label(panel, "", UDim2.fromScale(0.49, 0.2), UDim2.fromScale(0.48, 0.12), PLUM, SERIF)
 local styleLabel = label(panel, "", UDim2.fromScale(0.49, 0.32), UDim2.fromScale(0.48, 0.08), Color3.fromRGB(90, 70, 60), Enum.Font.SourceSansSemibold)
-local statusLabel = label(panel, "", UDim2.fromScale(0.49, 0.42), UDim2.fromScale(0.48, 0.1), Color3.fromRGB(120, 90, 40), Enum.Font.SourceSansItalic)
+local statusLabel = label(panel, "", UDim2.fromScale(0.49, 0.39), UDim2.fromScale(0.48, 0.09), Color3.fromRGB(120, 90, 40), Enum.Font.SourceSansItalic)
 
 local function button(name, text, y, bg, fg, outline)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Position = UDim2.fromScale(0.49, y)
-	b.Size = UDim2.fromScale(0.48, 0.12)
+	b.Size = UDim2.fromScale(0.48, 0.1)
 	b.BackgroundColor3 = bg
 	b.Text = text
 	b.TextScaled = true
@@ -127,9 +127,11 @@ local function button(name, text, y, bg, fg, outline)
 	pad.Parent = b
 	return b
 end
-local wearButton = button("WearButton", "Wear Uniform", 0.55, PLUM, GOLD)
-local restoreButton = button("RestoreButton", "Restore My Outfit", 0.69, CREAM, PLUM, PLUM)
-local cancelButton = button("CancelButton", "Cancel", 0.83, Color3.fromRGB(225, 220, 212), Color3.fromRGB(70, 60, 55))
+local LOOK_COLOR = Color3.fromRGB(150, 84, 120)
+local wearButton = button("WearButton", "Wear Uniform", 0.5, PLUM, GOLD)
+local lookButton = button("LookButton", "Wear Complete Look", 0.615, LOOK_COLOR, CREAM)
+local restoreButton = button("RestoreButton", "Restore My Avatar", 0.73, CREAM, PLUM, PLUM)
+local cancelButton = button("CancelButton", "Cancel", 0.845, Color3.fromRGB(225, 220, 212), Color3.fromRGB(70, 60, 55))
 
 -- short message at the top of the screen
 local toast = Instance.new("TextLabel")
@@ -169,6 +171,34 @@ local function setWearLook(ready)
 	wearButton.BackgroundColor3 = ready and PLUM or Color3.fromRGB(170, 160, 160)
 	wearButton.TextColor3 = ready and GOLD or Color3.fromRGB(245, 240, 235)
 	wearButton.Text = ready and "Wear Uniform" or "Wear Uniform (coming soon)"
+	lookButton.BackgroundColor3 = ready and LOOK_COLOR or Color3.fromRGB(170, 160, 160)
+	lookButton.Text = ready and "Wear Complete Look" or "Complete Look (coming soon)"
+end
+
+-- After changing clothes: check that the uniform's pictures really load on this device
+local function checkClothesLoaded(outfit)
+	local probes = {}
+	for _, id in ipairs({ outfit.ShirtTemplate or 0, outfit.PantsTemplate or 0 }) do
+		if id > 0 then
+			local probe = Instance.new("ImageLabel")
+			probe.Size = UDim2.fromOffset(1, 1)
+			probe.BackgroundTransparency = 1
+			probe.ImageTransparency = 0.99
+			probe.Image = "rbxassetid://" .. id
+			probe.Parent = gui
+			table.insert(probes, probe)
+		end
+	end
+	local waited, allLoaded = 0, false
+	repeat
+		waited += task.wait(0.25)
+		allLoaded = true
+		for _, probe in ipairs(probes) do if not probe.IsLoaded then allLoaded = false end end
+	until allLoaded or waited > 8
+	for _, probe in ipairs(probes) do probe:Destroy() end
+	if not allLoaded then
+		showToast(false, "The uniform's clothing picture didn't load. Try again in a moment.")
+	end
 end
 
 local function close()
@@ -234,7 +264,8 @@ end
 local function ask(action)
 	if pending then return end
 	pending = true
-	statusLabel.Text = (action == "Wear") and "Putting it on..." or "Changing back..."
+	local askedId = currentId
+	statusLabel.Text = (action == "Restore") and "Changing back..." or "Putting it on..."
 	local ok, success, message = pcall(function() return RequestOutfit:InvokeServer(action, currentId) end)
 	pending = false
 	if not ok then
@@ -243,10 +274,14 @@ local function ask(action)
 	message = message or (success and "Done!" or "That didn't work.")
 	showToast(success, message)
 	if currentId then statusLabel.Text = message end
-	if success then task.delay(0.4, close) end
+	if success then
+		task.delay(0.4, close)
+		if action ~= "Restore" and Catalog.Get(askedId) then task.spawn(checkClothesLoaded, Catalog.Get(askedId)) end
+	end
 end
 
 wearButton.Activated:Connect(function() ask("Wear") end)
+lookButton.Activated:Connect(function() ask("WearLook") end)
 restoreButton.Activated:Connect(function() ask("Restore") end)
 cancelButton.Activated:Connect(close)
 

@@ -90,6 +90,28 @@ Catalog.Outfits = {
 	},
 }
 
+-- "WEAR COMPLETE LOOK": the display character's whole appearance, not just its clothes.
+-- It always gives the uniform above, the display figure's skin tone, and the classic
+-- blocky Roblox body and head. Hair and face need real Roblox items you supply:
+--   HairAccessoryId = id of a hair accessory you own or made   (0 = PLACEHOLDER: player keeps own hair)
+--   FaceId          = id of a classic face item                 (0 = the classic Roblox smile)
+-- The display figures' hair and faces are built from parts, so they can't be worn directly.
+Catalog.Looks = {
+	BluePolo          = { SkinColor = Color3.fromRGB(205, 150, 110), HairAccessoryId = 0, FaceId = 0 },
+	BlueBlouse        = { SkinColor = Color3.fromRGB(234, 192, 150), HairAccessoryId = 0, FaceId = 0 },
+	PERaglan          = { SkinColor = Color3.fromRGB(224, 172, 128), HairAccessoryId = 0, FaceId = 0 },
+	PEStripe          = { SkinColor = Color3.fromRGB(190, 135, 95),  HairAccessoryId = 0, FaceId = 0 },
+	MaroonPolo        = { SkinColor = Color3.fromRGB(190, 135, 95),  HairAccessoryId = 0, FaceId = 0 },
+	MaroonBlouse      = { SkinColor = Color3.fromRGB(205, 150, 110), HairAccessoryId = 0, FaceId = 0 },
+	AlumniBarong      = { SkinColor = Color3.fromRGB(224, 172, 128), HairAccessoryId = 0, FaceId = 0 },
+	AlumniFilipiniana = { SkinColor = Color3.fromRGB(234, 192, 150), HairAccessoryId = 0, FaceId = 0 },
+}
+
+function Catalog.GetLook(id)
+	if typeof(id) ~= "string" then return nil end
+	return Catalog.Looks[id]
+end
+
 -- Returns the outfit with this id, or nil if it isn't in the catalog.
 function Catalog.Get(id)
 	if typeof(id) ~= "string" then return nil end

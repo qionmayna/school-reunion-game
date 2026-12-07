@@ -21,7 +21,7 @@ local M = {}
 local FT = 2.1            -- lobby floor top
 local WALL_X = -29.2      -- front of the left wall's trim (gallery is built from here toward the room)
 local PLAT_FRONT = -24.4  -- front edge of the platforms
-local Y0 = FT + 1         -- platform top: where the display characters stand
+local Y0 = FT + 0.95      -- top of the round platforms: where the display characters stand
 
 local C = {
 	Cream = Color3.fromRGB(242, 230, 205), CreamLight = Color3.fromRGB(250, 244, 230),
@@ -89,7 +89,7 @@ end
 -- It faces the room (+X). Its parts can't be bumped into or clicked.
 ------------------------------------------------------------------------
 local function displayCharacter(parent, d, cz)
-	local cx = -26.9
+	local cx = -26.3
 	local m = Instance.new("Model")
 	m.Name = "Display_" .. d.id
 	m:SetAttribute("OutfitId", d.id)
@@ -104,8 +104,7 @@ local function displayCharacter(parent, d, cz)
 	end
 	local FAB = Enum.Material.Fabric
 
-	-- small round stand
-	blockCF("Stand", Vector3.new(0.12, 3.2, 3.2), CFrame.new(P(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90)), C.CreamLight, nil, Enum.PartType.Cylinder)
+	-- (each character stands on its own round platform, built by roundPlatform below)
 
 	-- legs, socks, shoes
 	for _, s in ipairs({ -1, 1 }) do
@@ -192,42 +191,103 @@ local function displayCharacter(parent, d, cz)
 		end
 	end
 
-	-- classic Roblox head with the classic smiling face
-	local headPos = P(0, 4.5, 0)
-	local head = blockCF("Head", Vector3.new(2, 1, 1), CFrame.lookAt(headPos, headPos + Vector3.new(1, 0, 0)), d.skin)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Head
-	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
-	mesh.Parent = head
-	local face = Instance.new("Decal")
-	face.Name = "face"
-	face.Face = Enum.NormalId.Front
-	face.Texture = "rbxasset://textures/face.png"   -- the built-in classic Roblox smile
-	face.Parent = head
+	-- big block head with a friendly face made of small shapes (these also show in the preview window)
+	local skin = d.skin
+	block("Head", Vector3.new(1.35, 1.3, 1.35), 0, 4.62, 0, skin)
+	local FX = 0.69   -- just in front of the face
+	local function oval(name, size, dx, dy, dz, color, transparency)
+		local e = deco{ Name = name, Size = size, Position = P(dx, dy, dz), Color = color, Transparency = transparency, Parent = m }
+		local sm = Instance.new("SpecialMesh")
+		sm.MeshType = Enum.MeshType.Sphere   -- stretches into an oval that fits the part's size
+		sm.Parent = e
+		return e
+	end
+	local EYE, IRIS, WHITE = Color3.fromRGB(46, 28, 22), Color3.fromRGB(122, 70, 44), Color3.new(1, 1, 1)
+	for _, s in ipairs({ -1, 1 }) do
+		local z = s * 0.3
+		oval("Eye", Vector3.new(0.04, 0.34, 0.24), FX, 4.7, z, EYE)
+		oval("Iris", Vector3.new(0.05, 0.2, 0.16), FX + 0.005, 4.65, z, IRIS)
+		oval("EyeShine", Vector3.new(0.06, 0.11, 0.1), FX + 0.01, 4.79, z - 0.05, WHITE)
+		oval("EyeShineSmall", Vector3.new(0.06, 0.05, 0.05), FX + 0.01, 4.6, z + 0.06, WHITE)
+		oval("Blush", Vector3.new(0.03, 0.1, 0.22), FX - 0.005, 4.5, s * 0.5, Color3.fromRGB(255, 132, 140), 0.35)
+		if d.female then
+			blockCF("Lashes", Vector3.new(0.04, 0.05, 0.3), CFrame.new(P(FX, 4.88, z + s * 0.02)) * CFrame.Angles(math.rad(s * 14), 0, 0), EYE)
+		else
+			blockCF("Eyebrow", Vector3.new(0.04, 0.06, 0.26), CFrame.new(P(FX, 4.96, z)) * CFrame.Angles(math.rad(-s * 6), 0, 0), d.hairColor)
+		end
+	end
+	-- open smile: a dark oval whose top half is hidden behind a skin-coloured strip
+	oval("Mouth", Vector3.new(0.04, 0.26, 0.36), FX, 4.4, 0, Color3.fromRGB(120, 28, 40))
+	oval("Tongue", Vector3.new(0.05, 0.09, 0.18), FX + 0.005, 4.32, 0, Color3.fromRGB(240, 118, 128))
+	block("MouthTop", Vector3.new(0.05, 0.13, 0.4), FX + 0.012, 4.465, 0, skin)
 
-	-- hair
+	-- hair: fluffy layers for the boys; long waves, a ponytail or an updo for the girls
 	local hc = d.hairColor
-	block("HairTop", Vector3.new(1.32, 0.32, 1.32), -0.04, 5.12, 0, hc)
-	if d.hair == "short" or d.hair == "sporty" then
-		block("HairBack", Vector3.new(0.3, 0.75, 1.3), -0.56, 4.8, 0, hc)
-		for _, s in ipairs({ -1, 1 }) do block("HairSide", Vector3.new(0.85, 0.42, 0.12), -0.15, 4.88, s * 0.64, hc) end
-		if d.hair == "short" then block("Fringe", Vector3.new(0.28, 0.2, 1.25), 0.5, 5.0, 0, hc) end
+	local function puff(name, size, dx, dy, dz, color)
+		return block(name, Vector3.new(size, size, size), dx, dy, dz, color or hc, nil, Enum.PartType.Ball)
+	end
+	block("HairCap", Vector3.new(1.45, 0.32, 1.45), -0.04, 5.36, 0, hc)
+	block("HairBack", Vector3.new(0.3, d.female and 1.3 or 0.95, 1.45), -0.66, d.female and 4.7 or 4.85, 0, hc)
+	for _, s in ipairs({ -1, 1 }) do block("HairSide", Vector3.new(1.0, 0.55, 0.14), -0.17, 5.02, s * 0.71, hc) end
+	if not d.female then
+		for _, xz in ipairs({ { -0.4, -0.42 }, { -0.4, 0 }, { -0.4, 0.42 }, { 0.05, -0.45 }, { 0.05, 0 }, { 0.05, 0.45 }, { -0.65, -0.3 }, { -0.65, 0.3 } }) do
+			puff("Fluff", 0.62, xz[1], 5.5, xz[2])
+		end
+		for k, z in ipairs({ -0.5, -0.2, 0.12, 0.45 }) do puff("Fringe", 0.46, 0.5, 5.2 + (k % 2) * 0.05, z) end
+		for _, s in ipairs({ -1, 1 }) do
+			blockCF("Strand", Vector3.new(0.12, 0.34, 0.16), CFrame.new(P(0.64, 5.0, s * 0.56)) * CFrame.Angles(math.rad(s * 18), 0, 0), hc)
+			puff("SideFluff", 0.42, -0.2, 4.85, s * 0.72)
+		end
 	else
-		block("HairBack", Vector3.new(0.34, 1.25, 1.36), -0.56, 4.5, 0, hc)
-		for _, s in ipairs({ -1, 1 }) do block("HairSide", Vector3.new(1.0, 0.9, 0.14), -0.12, 4.58, s * 0.66, hc) end
-		block("Fringe", Vector3.new(0.28, 0.26, 1.26), 0.5, 4.98, 0, hc)
-		if d.hair == "ponytail" then
-			block("Ponytail", Vector3.new(0.55, 0.55, 0.55), -0.85, 4.7, 0, hc, nil, Enum.PartType.Ball)
-			block("PonytailEnd", Vector3.new(0.34, 0.85, 0.34), -0.92, 4.15, 0, hc)
-			block("HairTie", Vector3.new(0.2, 0.2, 0.2), -0.7, 4.75, 0, C.White, nil, Enum.PartType.Ball)
+		for _, z in ipairs({ -0.48, -0.16, 0.16, 0.48 }) do puff("Fringe", 0.4, 0.52, 5.22, z) end
+		puff("TopFluff", 0.7, -0.25, 5.45, -0.3)
+		puff("TopFluff", 0.7, -0.25, 5.45, 0.3)
+		if d.hair == "long" then
+			block("LongBack", Vector3.new(0.36, 2.0, 1.55), -0.72, 4.15, 0, hc)
+			for _, s in ipairs({ -1, 1 }) do
+				block("SideLock", Vector3.new(0.4, 1.25, 0.3), 0.05, 4.65, s * 0.83, hc)
+				for k = 0, 2 do puff("Wave", 0.42, -0.72 + k * 0.38, 4.0 + (k == 1 and 0.08 or 0), s * 0.8) end
+				puff("WaveBottom", 0.45, -0.72, 3.25, s * 0.55)
+			end
+			puff("WaveBottom", 0.45, -0.72, 3.2, 0)
+		elseif d.hair == "ponytail" then
+			for k = 0, 4 do puff("Ponytail", 0.62 - k * 0.04, -0.85 - k * 0.07, 5.25 - k * 0.38, (k % 2 == 0) and 0.05 or -0.05) end
+			puff("Scrunchie", 0.5, -0.72, 5.32, 0, d.accent or C.CreamLight)
+			for _, s in ipairs({ -1, 1 }) do block("SideLock", Vector3.new(0.3, 0.8, 0.24), 0.1, 4.85, s * 0.78, hc) end
 		elseif d.hair == "bun" then
-			block("Bun", Vector3.new(0.75, 0.75, 0.75), -0.62, 5.05, 0, hc, nil, Enum.PartType.Ball)
-			block("HairPin", Vector3.new(0.08, 0.08, 0.6), -0.66, 5.35, 0, C.Gold, Enum.Material.Metal)
-		elseif d.hair == "headband" then
-			block("Headband", Vector3.new(1.34, 0.12, 1.36), 0, 5.1, 0, d.trim or C.Navy)
+			puff("Bun", 0.85, -0.72, 5.3, 0)
+			for _, s in ipairs({ -1, 1 }) do
+				blockCF("Wisp", Vector3.new(0.12, 0.6, 0.14), CFrame.new(P(0.45, 4.7, s * 0.74)) * CFrame.Angles(math.rad(s * 8), 0, 0), hc)
+			end
+			for k = 0, 4 do
+				local a = k * math.pi * 2 / 5
+				puff("Flower", 0.2, -0.55 + math.cos(a) * 0.12, 5.55 + math.sin(a) * 0.12, 0.55, C.White)
+			end
+			puff("FlowerCenter", 0.14, -0.5, 5.55, 0.58, C.Gold)
+		end
+		if d.hairBow then
+			for _, s in ipairs({ -1, 1 }) do
+				blockCF("HairBow", Vector3.new(0.16, 0.36, 0.42), CFrame.new(P(-0.45, 5.4, 0.62 + s * 0.24)) * CFrame.Angles(math.rad(s * 25), 0, 0), d.hairBow)
+			end
+			puff("HairBowKnot", 0.2, -0.45, 5.4, 0.64, d.hairBow)
 		end
 	end
 	return m
+end
+
+-- a round walnut platform with a soft cyan glowing edge and a SELECT plaque
+local CYAN = Color3.fromRGB(120, 228, 240)
+local function roundPlatform(parent, x, z)
+	local upright = CFrame.Angles(0, 0, math.rad(90))   -- stands a cylinder on its end
+	local pm = Instance.new("Model")
+	pm.Name = "RoundPlatform"
+	pm.Parent = parent
+	part{ Name = "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 3.8, 3.8), CFrame = CFrame.new(x, FT + 0.45, z) * upright, Color = C.Walnut, Material = Enum.Material.Wood, Parent = pm }
+	deco{ Name = "Top", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, 3.55, 3.55), CFrame = CFrame.new(x, FT + 0.925, z) * upright, Color = C.CreamLight, Material = Enum.Material.Marble, Parent = pm }
+	deco{ Name = "CyanEdge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 3.9, 3.9), CFrame = CFrame.new(x, FT + 0.86, z) * upright, Color = CYAN, Material = Enum.Material.Neon, Transparency = 0.45, Parent = pm }
+	deco{ Name = "GoldBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.08, 3.86, 3.86), CFrame = CFrame.new(x, FT + 0.12, z) * upright, Color = C.Gold, Material = Enum.Material.Metal, Parent = pm }
+	deco{ Name = "PlaqueFrame", Size = Vector3.new(1.7, 0.5, 0.06), CFrame = CFrame.lookAt(Vector3.new(x + 1.9, FT + 0.48, z), Vector3.new(x + 3, FT + 0.48, z)), Color = C.Gold, Material = Enum.Material.Metal, Parent = pm }
+	sign(pm, "SELECT", Vector3.new(x + 1.94, FT + 0.48, z), 1.55, 0.38, C.Plum, C.GoldText, Enum.Font.SourceSansBold)
 end
 
 -- the 8 display characters, in bay order (Blue, PE, Maroon, Alumni), two per bay
@@ -235,27 +295,27 @@ local SKIN = { Color3.fromRGB(234, 192, 150), Color3.fromRGB(205, 150, 110), Col
 local HAIR_BLACK, HAIR_BROWN = Color3.fromRGB(28, 24, 22), Color3.fromRGB(62, 42, 30)
 local BAYS = {
 	{ title = "BLUE UNIFORM", chars = {
-		{ id = "BluePolo", skin = SKIN[2], hair = "short", hairColor = HAIR_BLACK, shirt = C.White, sleeves = "short", cuff = C.Navy, collar = "pointed", tie = C.Navy,
+		{ id = "BluePolo", skin = SKIN[2], hairColor = HAIR_BLACK, shirt = C.White, sleeves = "short", cuff = C.Navy, collar = "pointed", tie = C.Navy,
 		  emblem = C.Gold, legs = C.Navy, shoes = C.Black, belt = true },
-		{ id = "BlueBlouse", skin = SKIN[1], hair = "headband", trim = C.Navy, hairColor = HAIR_BROWN, shirt = C.LightBlue, sleeves = "short", cuff = C.Navy, collar = "sailor",
+		{ id = "BlueBlouse", female = true, skin = SKIN[1], hair = "long", hairBow = Color3.fromRGB(196, 182, 236), trim = C.Navy, hairColor = HAIR_BROWN, shirt = C.LightBlue, sleeves = "short", cuff = C.Navy, collar = "sailor",
 		  bow = C.Navy, emblem = C.Gold, legs = SKIN[1], socks = true, shoes = C.Black, skirt = "pleated", skirtColor = C.Navy, pleatColor = Color3.fromRGB(18, 26, 60) },
 	} },
 	{ title = "PE UNIFORM", chars = {
-		{ id = "PERaglan", skin = SKIN[3], hair = "sporty", hairColor = HAIR_BLACK, shirt = C.White, sleeves = "short", sleeveColor = C.Green, shoulders = C.Green, collar = "round", trim = C.Green,
+		{ id = "PERaglan", skin = SKIN[3], hairColor = HAIR_BROWN, shirt = C.White, sleeves = "short", sleeveColor = C.Green, shoulders = C.Green, collar = "round", trim = C.Green,
 		  emblem = C.Green, legs = C.Green, legStripe = true, shoes = C.White },
-		{ id = "PEStripe", skin = SKIN[4], hair = "ponytail", hairColor = HAIR_BLACK, shirt = C.White, sleeves = "short", sleeveColor = C.Green, sideStripe = C.Green, collar = "round", trim = C.Green,
+		{ id = "PEStripe", female = true, skin = SKIN[4], hair = "ponytail", accent = C.CreamLight, hairColor = HAIR_BROWN, shirt = C.White, sleeves = "short", sleeveColor = C.Green, sideStripe = C.Green, collar = "round", trim = C.Green,
 		  emblem = C.Green, legs = C.Green, legStripe = true, shoes = C.White },
 	} },
 	{ title = "MAROON UNIFORM", chars = {
-		{ id = "MaroonPolo", skin = SKIN[4], hair = "short", hairColor = HAIR_BROWN, shirt = C.ShirtCream, sleeves = "short", cuff = C.Maroon, collar = "pointed", tie = C.Maroon,
+		{ id = "MaroonPolo", skin = SKIN[4], hairColor = HAIR_BROWN, shirt = C.ShirtCream, sleeves = "short", cuff = C.Maroon, collar = "pointed", tie = C.Maroon,
 		  emblem = C.Maroon, legs = C.Charcoal, shoes = C.Black, belt = true },
-		{ id = "MaroonBlouse", skin = SKIN[2], hair = "long", hairColor = HAIR_BLACK, shirt = C.ShirtCream, sleeves = "short", cuff = C.Maroon, collar = "pointed", collarColor = C.ShirtCream,
+		{ id = "MaroonBlouse", female = true, skin = SKIN[2], hair = "long", hairBow = C.Maroon, hairColor = HAIR_BROWN, shirt = C.ShirtCream, sleeves = "short", cuff = C.Maroon, collar = "pointed", collarColor = C.ShirtCream,
 		  bow = C.Maroon, emblem = C.Maroon, legs = SKIN[2], socks = true, shoes = C.Black, skirt = "plaid", skirtColor = C.Maroon, pleatColor = C.MaroonDark },
 	} },
 	{ title = "ALUMNI FORMAL", chars = {
-		{ id = "AlumniBarong", skin = SKIN[3], hair = "short", hairColor = HAIR_BLACK, shirt = C.Barong, sleeves = "long", collar = "pointed", embroidery = Color3.fromRGB(232, 222, 196),
+		{ id = "AlumniBarong", skin = SKIN[3], hairColor = HAIR_BLACK, shirt = C.Barong, sleeves = "long", collar = "pointed", embroidery = Color3.fromRGB(232, 222, 196),
 		  buttons = C.CreamLight, legs = C.Black, shoes = C.Black },
-		{ id = "AlumniFilipiniana", skin = SKIN[1], hair = "bun", hairColor = HAIR_BLACK, shirt = C.Barong, sleeves = "short", puffSleeves = true, necklace = true,
+		{ id = "AlumniFilipiniana", female = true, skin = SKIN[1], hair = "bun", hairColor = HAIR_BLACK, shirt = C.Barong, sleeves = "short", puffSleeves = true, necklace = true,
 		  legs = C.PlumSkirt, shoes = C.Black, skirt = "long", skirtColor = C.PlumSkirt },
 	} },
 }
@@ -321,10 +381,8 @@ function M.build()
 		local bm = Instance.new("Model")
 		bm.Name = "Bay" .. b .. "_" .. bay.title:gsub(" ", "")
 		bm.Parent = g
-		-- platform (solid: you can't walk through it)
-		part{ Name = "Platform", Size = Vector3.new(PLAT_FRONT - WALL_X, 1, 9.8), Position = Vector3.new((WALL_X + PLAT_FRONT) / 2, FT + 0.5, zc), Color = C.CreamLight, Parent = bm }
-		deco{ Name = "PlatformTrim", Size = Vector3.new(0.12, 0.12, 9.8), Position = Vector3.new(PLAT_FRONT + 0.03, FT + 0.95, zc), Color = C.Gold, Material = Enum.Material.Metal, Parent = bm }
-		deco{ Name = "PlatformTrim", Size = Vector3.new(0.12, 0.1, 9.8), Position = Vector3.new(PLAT_FRONT + 0.03, FT + 0.08, zc), Color = C.Gold, Material = Enum.Material.Metal, Parent = bm }
+		-- thin cream floor inside the bay (each character gets its own round platform)
+		deco{ Name = "BayFloor", Size = Vector3.new(PLAT_FRONT - WALL_X, 0.04, 9.4), Position = Vector3.new((WALL_X + PLAT_FRONT) / 2, FT + 0.02, zc), Color = C.CreamLight, Parent = bm }
 		-- walnut back panel and side frames
 		part{ Name = "BackPanel", Size = Vector3.new(0.3, 9.6, 9.8), Position = Vector3.new(WALL_X + 0.15, FT + 5.8, zc), Color = C.Walnut, Material = Enum.Material.Wood, Parent = bm }
 		for _, s in ipairs({ -1, 1 }) do
@@ -355,8 +413,8 @@ function M.build()
 			order += 1
 			local cz = zc + (i == 1 and 2.3 or -2.3)
 			local model = displayCharacter(bm, d, cz)
-			sign(bm, "SELECT", Vector3.new(PLAT_FRONT + 0.08, FT + 0.5, cz), 2.2, 0.55, C.Plum, C.GoldText, Enum.Font.SourceSansBold)
-			local st = part{ Name = "UniformStation_" .. d.id, Size = Vector3.new(2, 4, 3), Position = Vector3.new(PLAT_FRONT + 0.9, FT + 2.5, cz), Transparency = 1, Solid = false, Parent = stations }
+			roundPlatform(bm, -26.3, cz)
+			local st = part{ Name = "UniformStation_" .. d.id, Size = Vector3.new(2, 4, 3), Position = Vector3.new(-23.4, FT + 2.5, cz), Transparency = 1, Solid = false, Parent = stations }
 			st:SetAttribute("OutfitId", d.id)
 			local link = Instance.new("ObjectValue")
 			link.Name = "Display"
@@ -364,7 +422,7 @@ function M.build()
 			link.Parent = st
 			local pr = Instance.new("ProximityPrompt")
 			pr.Name = "UniformPrompt"
-			pr.ActionText = "Preview & Wear"
+			pr.ActionText = "Select"
 			pr.ObjectText = bay.title
 			pr.HoldDuration = 0
 			pr.MaxActivationDistance = 7

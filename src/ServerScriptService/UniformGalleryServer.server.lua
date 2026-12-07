@@ -13,6 +13,8 @@
     (jackets, 3D pants) is taken off while the uniform is worn, because it
     would cover the uniform. Restore brings it all back.
   - The chosen uniform is put back on after respawning (this visit only).
+  - "Complete Look" also gives the display character's skin tone, the classic
+    blocky body and head, and its face/hair items when they are set in the catalog.
 ]]
 
 local Players = game:GetService("Players")
@@ -59,7 +61,7 @@ local function rememberOriginal(player, humanoid)
 end
 
 -- Puts the outfit on this player's current character. Returns ok, message.
-local function dress(player, outfit)
+local function dress(player, outfit, look)
 	local character, humanoid = getHumanoid(player)
 	if not humanoid then return false, "Your character isn't ready yet. Try again in a moment." end
 	local original = rememberOriginal(player, humanoid)
@@ -68,7 +70,15 @@ local function dress(player, outfit)
 	local desc = original:Clone()
 	local keep = {}
 	for _, acc in ipairs(desc:GetAccessories(true)) do
-		if not acc.IsLayered then table.insert(keep, acc) end   -- drop 3D layered clothing only
+		if not acc.IsLayered then   -- 3D layered clothing always comes off (it would cover the uniform)
+			-- Complete Look: only the player's hair may stay, and only if the look has no hair of its own
+			if not look or (acc.AccessoryType == Enum.AccessoryType.Hair and (look.HairAccessoryId or 0) == 0) then
+				table.insert(keep, acc)
+			end
+		end
+	end
+	if look and (look.HairAccessoryId or 0) > 0 then
+		table.insert(keep, { AssetId = look.HairAccessoryId, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false })
 	end
 	for i, extra in ipairs(outfit.Accessories or {}) do
 		if (extra.AssetId or 0) > 0 then
@@ -80,6 +90,14 @@ local function dress(player, outfit)
 	desc.Shirt = outfit.ShirtAssetId or 0
 	desc.Pants = outfit.PantsAssetId or 0
 	desc.GraphicTShirt = 0
+	if look then
+		-- the display character's skin tone and the classic blocky Roblox body and head
+		for _, k in ipairs({ "HeadColor", "TorsoColor", "LeftArmColor", "RightArmColor", "LeftLegColor", "RightLegColor" }) do desc[k] = look.SkinColor end
+		for _, k in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do desc[k] = 0 end
+		desc.Face = look.FaceId or 0
+		desc.BodyTypeScale, desc.ProportionScale = 0, 0
+		desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
+	end
 
 	local ok, err = pcall(function() humanoid:ApplyDescription(desc) end)
 	if not ok then
@@ -126,25 +144,29 @@ local function undress(player)
 	for _, copy in ipairs(ownClothes[player] or {}) do
 		if not character:FindFirstChildOfClass(copy.ClassName) then copy:Clone().Parent = character end
 	end
-	return true, "Your own outfit is back!"
+	return true, "Your own avatar is back!"
 end
 
 -- The screen calls this: RequestOutfit:InvokeServer("Wear", outfitId) / ("Restore") / ("Current")
 RequestOutfit.OnServerInvoke = function(player, action, outfitId)
 	if action == "Current" then
-		return true, selected[player]
+		return true, selected[player] and selected[player].Id
 	end
-	if action ~= "Wear" and action ~= "Restore" then return false, "Unknown request." end
+	if action ~= "Wear" and action ~= "WearLook" and action ~= "Restore" then return false, "Unknown request." end
 	if busy[player] then return false, "Hang on, still changing your outfit..." end
 	local now = os.clock()
 	if lastChange[player] and now - lastChange[player] < Catalog.COOLDOWN then
 		return false, "One moment... you can change again in a second."
 	end
 
-	local outfit
-	if action == "Wear" then
+	local outfit, look
+	if action == "Wear" or action == "WearLook" then
 		outfit = Catalog.Get(outfitId)
 		if not outfit then return false, "That uniform isn't in the gallery." end
+		if action == "WearLook" then
+			look = Catalog.GetLook(outfitId)
+			if not look then return false, "This complete look isn't set up yet." end
+		end
 		local ready, why = Catalog.IsReady(outfit)
 		if not ready then return false, why end
 	end
@@ -152,10 +174,14 @@ RequestOutfit.OnServerInvoke = function(player, action, outfitId)
 	lastChange[player] = now
 	busy[player] = true
 	local ok, result, message = pcall(function()
-		if action == "Wear" then
-			local done, msg = dress(player, outfit)
+		if action ~= "Restore" then
+			local done, msg = dress(player, outfit, look)
 			if done then
-				selected[player] = outfitId
+				selected[player] = { Id = outfitId, Look = look ~= nil }
+				if look then
+					local hairNote = (look.HairAccessoryId or 0) == 0 and " (You keep your own hair until this look's hair is added.)" or ""
+					return true, "Complete " .. outfit.Name .. " look on!" .. hairNote
+				end
 				return true, "You're now wearing the " .. outfit.Name .. "!"
 			end
 			return false, msg
@@ -185,11 +211,11 @@ local function onCharacter(player, character)
 	task.wait(0.2)
 	if player.Character ~= character or humanoid.Health <= 0 then return end
 	rememberOriginal(player, humanoid)
-	local id = selected[player]
-	local outfit = id and Catalog.Get(id)
+	local sel = selected[player]
+	local outfit = sel and Catalog.Get(sel.Id)
 	if outfit and Catalog.IsReady(outfit) then
 		busy[player] = true
-		local ok, done = pcall(dress, player, outfit)
+		local ok, done = pcall(dress, player, outfit, sel.Look and Catalog.GetLook(sel.Id) or nil)
 		busy[player] = nil
 		if ok and done then
 			OutfitNotice:FireClient(player, true, "Your " .. outfit.Name .. " is back on.")
