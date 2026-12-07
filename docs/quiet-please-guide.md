@@ -33,6 +33,12 @@ Added 2026-12-07 (place version 21). Works like Red Light, Green Light.
 - Canteen: "Day Off" (APM Music) played softly, plus a dining-room chatter and plates loop (ProSoundEffects, id 9119445848).
 The "♪ Music: On/Off" button under My Locker shows in both zones and turns all of it off for you.
 
+## Realistic look (place v24)
+- `Lighting.LightingStyle` = Realistic (Roblox's new name for the old "Future" Technology setting; `PrioritizeLightingQuality` is on). Terrain decoration (animated grass) was already on.
+- `ServerStorage.MapTools.HallwayUpgrade` (already run) restyled the Hallway of Legends: real ceiling with tile grid and warm light panels (the skylight and beams are kept in `ServerStorage.MapBackup.Hallway`), cream walls, plum wainscot and chair rail, dark wood trims and door frames, granite (terrazzo-look) floor, softer tag-lane colors, locker caps/kick plates/hinges/seams, and the `Hallway.Upgrade` details (clocks, bulletin boards, fire extinguishers, Nabubulok / Di-Nabubulok bins, Bawal Tumakbo and Bawal Mag-ingay signs, class schedule, honor roll, welcome banner, exit signs, Philippine flag, 2 ceiling fans). It also shortened the neighbouring roofs' low edge so they no longer poke into the hallway.
+- `undo()` puts everything back exactly as before.
+- `StarterPlayerScripts.AmbientMotionClient` spins any Model tagged `SpinFan` on each player's screen.
+
 ## Canteen NPCs (place v23)
 `ServerScriptService.CanteenNPCServer` builds `Cafeteria.CanteenNPCs` when the game starts:
 - Ate Nena and Manang Lorna stand behind the food counter on a low wooden step, wearing a hairnet and apron. Press **E (Talk)** near them and they say a Taglish line and wave.
