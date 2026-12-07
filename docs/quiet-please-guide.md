@@ -39,6 +39,13 @@ The "♪ Music: On/Off" button under My Locker shows in both zones and turns all
 - `undo()` puts everything back exactly as before.
 - `StarterPlayerScripts.AmbientMotionClient` spins any Model tagged `SpinFan` on each player's screen.
 
+## Rest of the school (place v25)
+`ServerStorage.MapTools.CampusUpgrade` (already run; `undo()` puts everything back):
+- Calmer colors everywhere except the hallway and gardens: bright purple trims, baseboards and pillar caps are now dark plum; roofs are terracotta, muted green and slate blue; the court roof is galvanized metal; front fence posts are real brick; canteen benches are wood.
+- Ceiling lamps in the classrooms, library and canteen are warm and softer, with a glow under each panel (lobby lights were already tuned and were left alone).
+- Both classrooms (`Classroom A/B.Upgrade`): chalkboard writing ("Welcome back, Batch!"), chalk tray with chalk and eraser, Philippine flag, wall clock and Panatang Makabayan above the board, teacher's chair, books, mug, apple, papers and name plate (Ma'am Santos / Sir Reyes), Class Officers bulletin board, open book cabinet, Clean As You Go and Vowels signs, Nabubulok / Di-Nabubulok bins, 2 ceiling fans each. Classroom floors are softer tile colors.
+- Outdoors (`FrontYard.OutdoorUpgrade`): 6 park benches under the mango trees (players can sit), outdoor bins, and warmer street lamp light.
+
 ## Canteen NPCs (place v23)
 `ServerScriptService.CanteenNPCServer` builds `Cafeteria.CanteenNPCs` when the game starts:
 - Ate Nena and Manang Lorna stand behind the food counter on a low wooden step, wearing a hairnet and apron. Press **E (Talk)** near them and they say a Taglish line and wave.
