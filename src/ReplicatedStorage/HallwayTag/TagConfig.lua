@@ -31,6 +31,14 @@ Config.POINTS_GUARD_WIN = 3     -- Guard catches every student
 Config.POINTS_ESCAPE = 3        -- student runs out through the EXIT
 Config.POINTS_STAY_HIDDEN = 2   -- student is never found
 
+-- locker sounds. 0 = not uploaded yet, so a Roblox built-in sound is used instead.
+-- PLACEHOLDERS: after uploading our own sounds (project folder "sounds"), put their
+-- asset ids here: locker_open.wav, locker_close.wav, locker_rattle.wav
+Config.SOUND_OPEN = 0
+Config.SOUND_CLOSE = 0
+Config.SOUND_RATTLE = 0
+Config.SOUND_VOLUME = 0.8
+
 -- Testing alone in Studio: practice bots fill the round up to MIN_PLAYERS.
 -- Bots never appear in the real game. Set to 0 to turn them off.
 Config.STUDIO_TEST_BOTS = 4

@@ -27,6 +27,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 
 local folder = ReplicatedStorage:WaitForChild("HallwayTag")
 local Config = require(folder:WaitForChild("TagConfig"))
@@ -225,6 +226,43 @@ local function rattle(rec, times)
 	end)
 end
 
+-- locker sounds: our own uploaded sounds once their ids are in TagConfig, Roblox built-in sounds until then
+local FALLBACK_SOUNDS = {
+	Open = { "rbxasset://sounds/volume_slider.ogg", 0.55 },
+	Close = { "rbxasset://sounds/action_jump_land.mp3", 0.75 },
+	Rattle = { "rbxasset://sounds/action_jump_land.mp3", 1.5 },
+}
+local function playSound(rec, kind)
+	local id = Config["SOUND_" .. string.upper(kind)]
+	local s = Instance.new("Sound")
+	s.Name = "Locker" .. kind .. "Sound"
+	if id and id ~= 0 then
+		s.SoundId = "rbxassetid://" .. id
+	else
+		s.SoundId = FALLBACK_SOUNDS[kind][1]
+		s.PlaybackSpeed = FALLBACK_SOUNDS[kind][2]
+	end
+	s.Volume = Config.SOUND_VOLUME or 0.8
+	s.RollOffMinDistance = 8
+	s.RollOffMaxDistance = 70
+	s.Parent = rec.Door
+	s:Play()
+	Debris:AddItem(s, 4)
+end
+
+-- the door opens a little and shuts again (someone climbs in or out)
+local function doorFlap(rec)
+	task.spawn(function()
+		playSound(rec, "Open")
+		swingDoor(rec, rec.Angle * 0.75, 0.15)
+		task.wait(0.35)
+		if rec.Opened then return end
+		swingDoor(rec, 0, 0.15)
+		task.wait(0.15)
+		playSound(rec, "Close")
+	end)
+end
+
 local function resetLockers()
 	for _, rec in ipairs(lockers) do
 		rec.Opened = false
@@ -318,15 +356,16 @@ local function hide(entry, rec)
 	local inside = Vector3.new(rec.Center.X, 3.3, rec.Center.Z)
 	entry.Character:PivotTo(CFrame.lookAt(inside, inside + Vector3.new(rec.Outward, 0, 0)))
 	setInvisible(entry, true)
-	rattle(rec, 2)
+	doorFlap(rec)
 end
 
-local function unhide(entry)
+local function unhide(entry, climbOut)
 	local rec = entry.Hidden
 	if not rec then return end
 	rec.Occupant = nil
 	setHidden(entry, nil)
 	setInvisible(entry, false)
+	if climbOut and not rec.Opened then doorFlap(rec) end
 	if entry.Character.Parent then
 		entry.Character:PivotTo(CFrame.lookAt(rec.Front, rec.Front + Vector3.new(rec.Outward, 0, 0)))
 	end
@@ -436,7 +475,7 @@ end
 local function trySneakOut(r, e)
 	if r.Phase ~= "Search" and r.Phase ~= "Hide" then return end
 	if not e.Hidden or e.Caught then return end
-	unhide(e)
+	unhide(e, true)
 	if r.Phase == "Search" then tell(e.Player, "Run to the green EXIT!", "good") end
 end
 
@@ -454,9 +493,11 @@ local function tryOpen(r, guard, rec)
 	tellAll("The Guard is opening a locker... RUN!", "info")
 	for i = 1, math.floor(Config.OPEN_TIME / 0.16) do
 		if r.Phase ~= "Search" then break end
+		if i % 4 == 1 then playSound(rec, "Rattle") end
 		placeDoor(rec, (i % 2 == 0) and 5 * math.sign(rec.Angle) or 0)
 		task.wait(0.16)
 	end
+	playSound(rec, "Open")
 	swingDoor(rec, rec.Angle, 0.3)
 	local who = rec.Occupant
 	if r.Phase == "Search" then
@@ -729,6 +770,7 @@ local function runRound(playerList)
 			if #inside > 0 then
 				r.Clue = inside[math.random(#inside)]
 				rattle(r.Clue, 6)
+				playSound(r.Clue, "Rattle")
 			end
 		end
 

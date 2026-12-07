@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local folder = ReplicatedStorage:WaitForChild("HallwayTag")
@@ -62,6 +63,58 @@ blindText.Font = Enum.Font.SourceSansBold
 blindText.TextScaled = true
 blindText.TextColor3 = GOLD
 blindText.Parent = blindfold
+
+-- the inside of the locker while you hide: dark metal all around, and a small
+-- vent with slats in the middle that you peek through
+local ventView = Instance.new("Frame")
+ventView.Name = "LockerVentView"
+ventView.Size = UDim2.fromScale(1, 1)
+ventView.BackgroundTransparency = 1
+ventView.Visible = false
+ventView.Parent = gui
+local METAL = Color3.fromRGB(56, 42, 84)
+local function metalPanel(name, pos, size)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.Position = pos
+	f.Size = size
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = METAL
+	f.Parent = ventView
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(Color3.fromRGB(150, 150, 150), Color3.new(1, 1, 1))
+	g.Rotation = 90
+	g.Parent = f
+	return f
+end
+local WIN_X, WIN_Y, WIN_W, WIN_H = 0.22, 0.3, 0.56, 0.22
+metalPanel("Top", UDim2.fromScale(0, 0), UDim2.fromScale(1, WIN_Y))
+metalPanel("Bottom", UDim2.fromScale(0, WIN_Y + WIN_H), UDim2.fromScale(1, 1 - WIN_Y - WIN_H))
+metalPanel("Left", UDim2.fromScale(0, WIN_Y), UDim2.fromScale(WIN_X, WIN_H))
+metalPanel("Right", UDim2.fromScale(WIN_X + WIN_W, WIN_Y), UDim2.fromScale(1 - WIN_X - WIN_W, WIN_H))
+local ventEdge = Instance.new("Frame")
+ventEdge.Name = "VentEdge"
+ventEdge.Position = UDim2.fromScale(WIN_X, WIN_Y)
+ventEdge.Size = UDim2.fromScale(WIN_W, WIN_H)
+ventEdge.BackgroundTransparency = 1
+ventEdge.Parent = ventView
+local edgeStroke = Instance.new("UIStroke"); edgeStroke.Color = Color3.fromRGB(24, 16, 36); edgeStroke.Thickness = 4; edgeStroke.Parent = ventEdge
+for i = 1, 3 do
+	local slat = metalPanel("Slat" .. i, UDim2.fromScale(WIN_X, WIN_Y + WIN_H * i / 4 - 0.014), UDim2.fromScale(WIN_W, 0.028))
+	slat.BackgroundColor3 = Color3.fromRGB(70, 54, 104)
+	slat:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(90, 90, 90))
+end
+local ventHint = Instance.new("TextLabel")
+ventHint.Name = "Hint"
+ventHint.AnchorPoint = Vector2.new(0.5, 0)
+ventHint.Position = UDim2.fromScale(0.5, WIN_Y + WIN_H + 0.04)
+ventHint.Size = UDim2.fromScale(0.6, 0.045)
+ventHint.BackgroundTransparency = 1
+ventHint.Font = Enum.Font.SourceSansSemibold
+ventHint.TextScaled = true
+ventHint.TextColor3 = Color3.fromRGB(220, 205, 240)
+ventHint.Text = "Shh... you're in a locker. Wait for the Guard to get busy, then press SPACE or E (or tap Sneak out)."
+ventHint.Parent = ventView
 
 -- top bar: status and time
 local bar = Instance.new("Frame")
@@ -127,7 +180,15 @@ sneak.Parent = gui
 rounded(sneak, 0.3)
 local sneakMax = Instance.new("UISizeConstraint"); sneakMax.MaxSize = Vector2.new(320, 56); sneakMax.MinSize = Vector2.new(170, 48); sneakMax.Parent = sneak
 local sneakStroke = Instance.new("UIStroke"); sneakStroke.Color = Color3.new(1, 1, 1); sneakStroke.Thickness = 2; sneakStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; sneakStroke.Parent = sneak
-sneak.Activated:Connect(function() TagAction:FireServer("SneakOut") end)
+local function sneakOut()
+	if player:GetAttribute("TagHidden") == true then TagAction:FireServer("SneakOut") end
+end
+sneak.Activated:Connect(sneakOut)
+-- keyboard and controller: Space, E or the A button also sneak out
+local SNEAK_KEYS = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonA] = true }
+UserInputService.InputBegan:Connect(function(input)
+	if SNEAK_KEYS[input.KeyCode] then sneakOut() end
+end)
 
 -- big message in the middle of the screen
 local flash = Instance.new("TextLabel")
@@ -194,8 +255,8 @@ local function updatePrompts()
 	end
 end
 
--- while hiding, look out through the vents (first person). Only YOUR screen
--- sees your own locker as see-through; everyone else sees a closed locker.
+-- while hiding, look out through the vent (first person). Only YOUR screen
+-- hides your own locker and shows the vent view; everyone else sees a closed locker.
 local savedZoom
 local peekParts = {}
 local function myLocker()
@@ -215,6 +276,9 @@ end
 local function updateHiding()
 	local hidden = player:GetAttribute("TagHidden") == true
 	sneak.Visible = hidden
+	ventView.Visible = hidden
+	-- big messages go under the vent while hiding, so they don't block your view
+	flash.Position = hidden and UDim2.fromScale(0.5, 0.66) or UDim2.fromScale(0.5, 0.3)
 	for _, p in ipairs(peekParts) do p.LocalTransparencyModifier = 0 end
 	peekParts = {}
 	if hidden then
@@ -222,7 +286,7 @@ local function updateHiding()
 		if locker then
 			for _, p in ipairs(locker:GetDescendants()) do
 				if p:IsA("BasePart") then
-					p.LocalTransparencyModifier = 0.8
+					p.LocalTransparencyModifier = 1
 					table.insert(peekParts, p)
 				end
 			end
