@@ -20,12 +20,15 @@ script lives in Studio's Explorer.
 | `ServerScriptService/UniformGalleryServer.server.lua` | ServerScriptService > UniformGalleryServer (Script) | Checks each request, dresses only the player who asked, Restore My Outfit, cooldown, keeps the uniform after respawning. |
 | `StarterPlayer/StarterPlayerScripts/UniformGalleryClient.client.lua` | StarterPlayer > StarterPlayerScripts > UniformGalleryClient (LocalScript) | The preview window with Wear Uniform / Restore My Outfit / Cancel, for mouse, touch and controller. |
 
-| `ReplicatedStorage/HallwayTag/TagConfig.lua` | ReplicatedStorage > HallwayTag > TagConfig (ModuleScript) | All the numbers for Locker Hide & Seek: players needed (5-10), countdown, hide time, search time, Guard tries, points. |
-| `ServerScriptService/HallwayTagServer.server.lua` | ServerScriptService > HallwayTagServer (Script) | The hide-and-seek referee: waiting area, 5-second countdown, picks a random Guard, locker doors and Hide/Open prompts, one try per student, EXIT escape, winners, points. |
-| `StarterPlayer/StarterPlayerScripts/HallwayTagClient.client.lua` | StarterPlayer > StarterPlayerScripts > HallwayTagClient (LocalScript) | The game screens: status bar with time, role badge, big messages, Guard blindfold, "Sneak out" button and the peek view from inside a locker. |
+**Replaced by Patintero Dash (2026-12-07).** Locker Hide & Seek is kept, turned off, in ServerStorage > Backups > LockerHideSeek_v2, and in this repo under `ServerStorage/Backups/LockerHideSeek_v2/`:
 
-ReplicatedStorage > HallwayTag also holds two RemoteEvents: `TagMessage` (big messages) and `TagAction` (the "Sneak out" button).
-The green EXIT pad is Workspace > School > Hallway > TagLane > ExitPad, and its invisible box is GameplayMarkers > HallwayTag > TagExitZone.
+| Repo file | Where it used to live in Studio | What it did |
+|---|---|---|
+| `ServerStorage/Backups/LockerHideSeek_v2/HallwayTag/TagConfig.lua` | ReplicatedStorage > HallwayTag > TagConfig (ModuleScript) | All the numbers for Locker Hide & Seek. The HallwayTag folder also held the `TagMessage` and `TagAction` RemoteEvents. |
+| `ServerStorage/Backups/LockerHideSeek_v2/HallwayTagServer.server.lua` | ServerScriptService > HallwayTagServer (Script) | The hide-and-seek referee: waiting area, Guard, locker doors and prompts, EXIT escape, points. |
+| `ServerStorage/Backups/LockerHideSeek_v2/HallwayTagClient.client.lua` | StarterPlayer > StarterPlayerScripts > HallwayTagClient (LocalScript) | The game screens, Guard blindfold, "Sneak out" button and the locker peek view. |
+
+The hallway signs, timer board, waiting area, scoreboard, EXIT pad and the GameplayMarkers > HallwayTag boxes are in the same backup folder. Each item has an `OriginalParent` attribute saying where it goes back; the two scripts also need Enabled turned back on.
 The older Hall Monitor freeze-tag scripts are kept (turned off) in ServerStorage > Backups > HallMonitorTag_v1, and in this repo's history.
 
 ReplicatedStorage > UniformGallery also holds two empty helpers the scripts need: a RemoteFunction
