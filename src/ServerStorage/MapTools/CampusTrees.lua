@@ -239,8 +239,9 @@ local function whorl(parent, rng, center, s, count)
 	end
 end
 
-function Kit.mangoTree(cf, seed, s)
+function Kit.mangoTree(cf, seed, s, lite)
 	s = s or 1
+	local function wc(n) return lite and 5 or n end -- lite = fewer leaves
 	local rng = Random.new(seed)
 	local model = Instance.new("Model")
 	model.Name = "MangoTree"
@@ -261,11 +262,12 @@ function Kit.mangoTree(cf, seed, s)
 	for i = 1, limbs do
 		local yaw = startYaw + i * (math.pi * 2 / limbs) + rng:NextNumber(-0.35, 0.35)
 		local tip, tYaw, _, pts = branch(model, rng, fork, yaw, rad(rng:NextNumber(48, 64)), rng:NextNumber(4.6, 6.2) * s, 0.62 * s, 0.32 * s, 2, -rad(6), barkColor, { joints = true, name = "Limb" })
-		whorl(model, rng, pts[2] + dirFrom(tYaw, 0) * 0.8 * s + Vector3.new(0, 0.6 * s, 0), s, 6)
+		whorl(model, rng, pts[2] + dirFrom(tYaw, 0) * 0.8 * s + Vector3.new(0, 0.6 * s, 0), s, wc(6))
 		for k = 1, 2 do
 			local y2 = tYaw + (k == 1 and 1 or -1) * rng:NextNumber(0.3, 0.75)
 			local t2, y2b, _, p2 = branch(model, rng, tip, y2, rad(rng:NextNumber(22, 44)), rng:NextNumber(3.0, 4.2) * s, 0.28 * s, 0.13 * s, 2, -rad(8), barkColor)
-			whorl(model, rng, t2, s, 7)
+			whorl(model, rng, t2, s, wc(7))
+			if lite then continue end
 			whorl(model, rng, p2[2] + Vector3.new(0, 0.3 * s, 0), s, 6)
 			-- a short side shoot for an irregular outline
 			local t3 = branch(model, rng, p2[2], y2b + rng:NextNumber(-1, 1), rad(rng:NextNumber(10, 35)), rng:NextNumber(1.6, 2.6) * s, 0.12 * s, 0.08 * s, 1, 0, barkColor)
@@ -275,7 +277,7 @@ function Kit.mangoTree(cf, seed, s)
 	-- a few clusters on top to close the crown without making it a solid wall
 	for _ = 1, 4 do
 		local c = fork + dirFrom(rng:NextNumber(0, 6.28), 0) * rng:NextNumber(0, 3) * s + Vector3.new(0, rng:NextNumber(6.5, 8.5) * s, 0)
-		whorl(model, rng, c, s, 7)
+		whorl(model, rng, c, s, wc(7))
 	end
 	return finishModel(model, cf, "MangoTree", seed)
 end
@@ -283,7 +285,7 @@ end
 ------------------------------------------------------------------------
 -- Coconut palm: slender ringed trunk with a gentle curve, arching fronds
 ------------------------------------------------------------------------
-local function frond(parent, rng, start, yaw, pitch, length, s, colorSet, dead)
+local function frond(parent, rng, start, yaw, pitch, length, s, colorSet, dead, lite)
 	local pieces = 5
 	local pos = start
 	local elev = pitch
@@ -299,12 +301,12 @@ local function frond(parent, rng, start, yaw, pitch, length, s, colorSet, dead)
 		local frondUp = side:Cross(dir).Unit
 		local t = i / pieces
 		local leafLen = (1.6 + 1.5 * math.sin(math.pi * math.min(t * 1.1, 1))) * s
-		for j = 0, 1 do
+		for j = 0, lite and 0 or 1 do
 			local at = pos + dir * (length / pieces) * (0.3 + j * 0.5)
 			for _, sgn in ipairs({ -1, 1 }) do
 				local ldir = (dir * 0.45 + side * sgn * 0.9 - frondUp * rng:NextNumber(0.25, 0.6))
 				local color = dead and Color3.fromRGB(150, 116, 66) or pick(rng, colorSet)
-				leaf(parent, "Leaflet", at, ldir, frondUp, 0.34 * s, 0.06, leafLen * rng:NextNumber(0.85, 1.1), color, true)
+				leaf(parent, "Leaflet", at, ldir, frondUp, (lite and 0.5 or 0.34) * s, 0.06, leafLen * rng:NextNumber(0.85, 1.1), color, true)
 			end
 		end
 		pos = nextPos
@@ -312,7 +314,7 @@ local function frond(parent, rng, start, yaw, pitch, length, s, colorSet, dead)
 	end
 end
 
-function Kit.coconutPalm(cf, seed, s)
+function Kit.coconutPalm(cf, seed, s, lite)
 	s = s or 1
 	local rng = Random.new(seed)
 	local model = Instance.new("Model")
@@ -333,7 +335,7 @@ function Kit.coconutPalm(cf, seed, s)
 		local r = (0.82 - 0.26 * (i / pieces)) * s
 		stick(model, "Trunk", a, b, r, PALM_TRUNK[(i % 2) + 1], M.Wood, i <= 3, true)
 		-- leaf-scar rings
-		for _, f in ipairs({ 0.5, 1 }) do
+		for _, f in ipairs(lite and { 1 } or { 0.5, 1 }) do
 			local c = a:Lerp(b, f)
 			local dir = (b - a).Unit
 			stick(model, "Ring", c - dir * 0.07, c + dir * 0.07, r + 0.06 * s, Color3.fromRGB(98, 84, 68), M.Wood, false, false)
@@ -350,17 +352,17 @@ function Kit.coconutPalm(cf, seed, s)
 	end
 
 	-- fronds: different angles and lengths, a couple of young upright ones, one old drooping one
-	local count = rng:NextInteger(12, 14)
+	local count = lite and 10 or rng:NextInteger(12, 14)
 	local startYaw = rng:NextNumber(0, 6.28)
 	local crown = top + Vector3.new(0, 0.9 * s, 0)
 	for i = 1, count do
 		local yaw = startYaw + i * (math.pi * 2 / count) + rng:NextNumber(-0.18, 0.18)
-		frond(model, rng, crown, yaw, rad(rng:NextNumber(12, 38)), rng:NextNumber(9.5, 12) * s, s, PALM_LEAF, false)
+		frond(model, rng, crown, yaw, rad(rng:NextNumber(12, 38)), rng:NextNumber(9.5, 12) * s, s, PALM_LEAF, false, lite)
 	end
-	for i = 1, 2 do
+	for i = 1, lite and 0 or 2 do
 		frond(model, rng, crown + Vector3.new(0, 0.3 * s, 0), startYaw + i * 3, rad(rng:NextNumber(55, 68)), 6.5 * s, s * 0.85, PALM_LEAF, false)
 	end
-	frond(model, rng, top, startYaw + 1.7, rad(-55), 8 * s, s * 0.9, PALM_LEAF, true)
+	frond(model, rng, top, startYaw + 1.7, rad(-55), 8 * s, s * 0.9, PALM_LEAF, true, lite)
 	return finishModel(model, cf, "CoconutPalm", seed)
 end
 
@@ -641,6 +643,141 @@ function Kit.buildCourtyard()
 	return ("Garden built: %d parts. Old trees/bushes backed up: %d."):format(parts, moved)
 end
 
+-- turns a path like "Workspace.School.Campus" (saved in "OriginalParent") back into the folder
+local function findPath(path)
+	if type(path) ~= "string" then return nil end
+	local node = game
+	for name in string.gmatch(path, "[^%.]+") do
+		if node == game and name == "Workspace" then
+			node = workspace
+		else
+			node = node:FindFirstChild(name)
+		end
+		if not node then return nil end
+	end
+	return node
+end
+
+-- where an old model touches the ground: its lowest part
+local function footOf(model)
+	local best, bestY
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			local y = p.Position.Y - p.Size.Y / 2
+			if not bestY or y < bestY then best, bestY = p, y end
+		end
+	end
+	return best and best.Position or model:GetPivot().Position, bestY or 0
+end
+
+------------------------------------------------------------------------
+-- The rest of the campus: every old ShadeTree, PalmTree and Bush left in
+-- Workspace > School gets a new plant on the same spot. These use the
+-- "lite" versions (fewer leaves) so the whole campus stays fast on phones.
+-- The old ones go to ServerStorage > Backups > OriginalTrees.
+------------------------------------------------------------------------
+-- turns a tree around its ground pivot and, if needed, shrinks it a little,
+-- until it doesn't poke into walls, roofs, lamps or pillars.
+-- Returns nil when it fits, or the names of what it still touches.
+local function fitInPlace(model, ignore)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local floorY = model:GetPivot().Position.Y + 0.8
+	local function touching()
+		local found, n = {}, 0
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") then
+				for _, h in ipairs(workspace:GetPartsInPart(p, params)) do
+					-- ignore invisible boxes and the ground itself
+					if h.Transparency < 1 and h.Position.Y + h.Size.Y / 2 > floorY and not found[h] then
+						found[h] = true
+						n += 1
+					end
+				end
+			end
+		end
+		return n, found
+	end
+	local base = model:GetPivot()
+	for _ = 1, 4 do
+		local bestK, bestN = 0, math.huge
+		for k = 0, 7 do
+			model:PivotTo(base * CFrame.Angles(0, k * math.pi / 4, 0))
+			local n = touching()
+			if n < bestN then bestK, bestN = k, n end
+			if n == 0 then break end
+		end
+		model:PivotTo(base * CFrame.Angles(0, bestK * math.pi / 4, 0))
+		if bestN == 0 then return nil end
+		model:ScaleTo(model:GetScale() * 0.88)
+	end
+	-- still touching: try sliding it a little to the side
+	local here = model:GetPivot()
+	for _, dist in ipairs({ 1.5, 3 }) do
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			model:PivotTo(CFrame.new(math.sin(a) * dist, 0, math.cos(a) * dist) * here)
+			if touching() == 0 then return nil end
+		end
+	end
+	model:PivotTo(here)
+	local n, found = touching()
+	if n == 0 then return nil end
+	local names = {}
+	for h in pairs(found) do table.insert(names, h.Parent.Name .. "." .. h.Name) end
+	return table.concat(names, "/")
+end
+
+function Kit.replaceCampus()
+	local school = workspace.School
+	local garden = school:FindFirstChild("Gardens")
+	assert(garden, "Run buildCourtyard() first")
+	local backups = game.ServerStorage.Backups.OriginalTrees
+	local folder = garden:FindFirstChild("CampusTrees")
+	if folder then folder:Destroy() end
+	folder = Instance.new("Folder")
+	folder.Name = "CampusTrees"
+	folder.Parent = garden
+
+	local old = {}
+	for _, d in ipairs(school:GetDescendants()) do
+		if d:IsA("Model") and (d.Name == "ShadeTree" or d.Name == "PalmTree" or d.Name == "Bush") and not d:IsDescendantOf(garden) then
+			table.insert(old, d)
+		end
+	end
+	local ignore = { garden, workspace:FindFirstChild("GameplayMarkers") }
+	local counts = { ShadeTree = 0, PalmTree = 0, Bush = 0 }
+	local stuck = {}
+	for i, m in ipairs(old) do
+		local foot, footY = footOf(m)
+		m:SetAttribute("OriginalParent", m.Parent:GetFullName())
+		m.Parent = backups
+		local gy = groundAt(foot.X, foot.Z, ignore)
+		if gy > footY + 3 then gy = math.max(footY, 0) end -- never land on a roof or a sign
+		local seed = 200 + i
+		local new
+		if m.Name == "ShadeTree" then
+			new = Kit.mangoTree(CFrame.new(), seed, 0.8 + (i % 3) * 0.06, true)
+		elseif m.Name == "PalmTree" then
+			new = Kit.coconutPalm(CFrame.new(), seed, 0.82 + (i % 4) * 0.05, true)
+		else
+			new = Kit.santan(CFrame.new(), seed, 1.35, i % 3 == 0)
+		end
+		place(new, folder, foot.X, gy + 0.05, foot.Z, i * 1.3)
+		local left = fitInPlace(new, ignore)
+		if left then table.insert(stuck, ("%s at %d,%d touches %s"):format(new.Name, math.floor(foot.X), math.floor(foot.Z), left)) end
+		counts[m.Name] += 1
+		if i % 6 == 0 then task.wait() end
+	end
+	local parts = 0
+	for _, d in ipairs(folder:GetDescendants()) do
+		if d:IsA("BasePart") then parts += 1 end
+	end
+	return ("Campus swapped: %d mango (was ShadeTree), %d coconut palms, %d santan (was Bush); %d new parts."):format(
+		counts.ShadeTree, counts.PalmTree, counts.Bush, parts) .. (#stuck > 0 and ("\nStill touching: " .. table.concat(stuck, "; ")) or "")
+end
+
 function Kit.restoreCourtyard()
 	local garden = workspace.School:FindFirstChild("Gardens")
 	if garden then garden:Destroy() end
@@ -648,7 +785,7 @@ function Kit.restoreCourtyard()
 	local n = 0
 	if old then
 		for _, m in ipairs(old:GetChildren()) do
-			m.Parent = workspace.School.Campus
+			m.Parent = findPath(m:GetAttribute("OriginalParent")) or workspace.School.Campus
 			m:SetAttribute("OriginalParent", nil)
 			n += 1
 		end
