@@ -134,9 +134,10 @@ local function fillViewport(vp, scene, aspect)
 	local cam = make("Camera", { FieldOfView = 30 }, vp)
 	vp.CurrentCamera = cam
 	local width = scene:GetAttribute("Width") or 6
-	local half = math.max(4.1, (width / 2 + 0.9) / aspect)
+	local lift = scene:GetAttribute("Lift") or 0   -- jumps and flying caps need a taller picture
+	local half = math.max(4.1 + lift * 0.6, (width / 2 + 0.9) / aspect)
 	local dist = half / math.tan(math.rad(cam.FieldOfView / 2))
-	cam.CFrame = CFrame.lookAt(Vector3.new(0, 3.9, dist), Vector3.new(0, 3.5, 0))
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 3.9 + lift * 0.8, dist), Vector3.new(0, 3.5 + lift * 0.8, 0))
 end
 
 local function shortDate(t)
@@ -144,10 +145,15 @@ local function shortDate(t)
 	return ok and s or ""
 end
 
+-- "You with Ana, Mark & Joy" when you are in the photo, otherwise everyone's names
 local function namesOf(photo)
-	local names = {}
-	for _, p in ipairs(photo.ppl or {}) do table.insert(names, p.n) end
-	return table.concat(names, ", ")
+	local names, me = {}, false
+	for _, p in ipairs(photo.ppl or {}) do
+		if p.u == player.UserId then me = true else table.insert(names, p.n) end
+	end
+	local list = #names > 1 and (table.concat(names, ", ", 1, #names - 1) .. " & " .. names[#names]) or (names[1] or "")
+	if me then return #names > 0 and ("You with " .. list) or "Just you!" end
+	return list
 end
 
 -- "Batch 2010", or "Batch 2008 & 2010" when batchmates from different years are in it
@@ -192,6 +198,12 @@ local function photoCard(parent, photo, w, z)
 	text(card, namesOf(photo), { Size = UDim2.fromOffset(w - pad * 2, capH), Position = UDim2.fromOffset(pad, pad + vh + capH * 0.15),
 		TextColor3 = DEEP, Font = Enum.Font.PermanentMarker, ZIndex = z + 1, TextTruncate = Enum.TextTruncate.AtEnd })
 	local batch = batchOf(photo)
+	local yrs = batch and batch:match("%d%d%d%d")
+	if yrs then
+		-- chalk writing on the THEN classroom board
+		text(vps.Then, "Class of " .. yrs, { Size = UDim2.new(0.6, 0, 0.09, 0), Position = UDim2.new(0.2, 0, 0.16, 0),
+			Font = Enum.Font.PermanentMarker, TextColor3 = Color3.fromRGB(240, 240, 228), ZIndex = z + 2 })
+	end
 	if batch then
 		-- gold ribbon with the batch year across the top of the NOW picture
 		local rib = make("Frame", { Size = UDim2.fromOffset(math.floor(vw * 0.56), math.floor(capH * 0.95)), AnchorPoint = Vector2.new(1, 0),
@@ -463,8 +475,9 @@ text(header, "THEN & NOW", { Size = UDim2.new(1, -76, 0, 32), Position = UDim2.f
 text(header, "REUNION PHOTOBOOTH", { Size = UDim2.new(1, -76, 0, 14), Position = UDim2.fromOffset(63, 44), TextXAlignment = Enum.TextXAlignment.Left,
 	Font = Enum.Font.GothamMedium, TextColor3 = CREAM, ZIndex = 12 })
 
-local choiceButtons = { th = {}, nw = {}, pose = {} }
-local current = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile", yr = Config.DEFAULT_BATCH_YEAR }
+local choiceButtons = { th = {}, nw = {}, pose = {}, grp = {}, sc = {} }
+local current = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile", yr = Config.DEFAULT_BATCH_YEAR,
+	grp = "None", sc = Config.SCENES[1].Id }
 local yearLabel, yearRows = nil, {}
 
 local function paintChoices()
@@ -484,18 +497,40 @@ local function paintChoices()
 	end
 end
 
-local y = 84
+-- two tabs: YOUR LOOK (year, uniforms) and POSE & PLACE (poses, background)
+local TAB_Y, PAGE_Y = 82, 128
+local pages, tabs = {}, {}
+local page   -- the page being filled in below
+local function showPage(i)
+	for k, p in ipairs(pages) do
+		p.Visible = (k == i)
+		tabs[k].BackgroundColor3 = (k == i) and GOLD or CHIP
+		tabs[k].TextColor3 = (k == i) and INK or CREAM
+	end
+end
+local tabW = math.floor((PW - 32 - 8) / 2)
+for i, name in ipairs({ "YOUR LOOK", "POSE & PLACE" }) do
+	local t = make("TextButton", { Text = name, Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = CREAM, BackgroundColor3 = CHIP,
+		AutoButtonColor = true, Size = UDim2.fromOffset(tabW, 34), Position = UDim2.fromOffset(16 + (i - 1) * (tabW + 8), TAB_Y), ZIndex = 12 }, boothPanel)
+	corner(t, 10)
+	make("UIStroke", { Color = GOLD, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, t)
+	tabs[i] = t
+	pages[i] = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, PAGE_Y), Size = UDim2.new(1, 0, 0, 10), ZIndex = 11 }, boothPanel)
+end
+page = pages[1]
+
+local y = 0
 local function sectionTitle(str)
-	text(boothPanel, str, { Size = UDim2.new(1, -32, 0, 14), Position = UDim2.fromOffset(16, y), TextXAlignment = Enum.TextXAlignment.Left,
+	text(page, str, { Size = UDim2.new(1, -32, 0, 14), Position = UDim2.fromOffset(16, y), TextXAlignment = Enum.TextXAlignment.Left,
 		Font = Enum.Font.GothamBlack, TextColor3 = GOLD, ZIndex = 11 })
 	make("Frame", { Size = UDim2.new(1, -32, 0, 1), Position = UDim2.fromOffset(16, y + 19), BackgroundColor3 = Color3.fromRGB(110, 80, 100),
-		BorderSizePixel = 0, ZIndex = 11 }, boothPanel)
+		BorderSizePixel = 0, ZIndex = 11 }, page)
 	y += 27
 end
 
 local function chip(str, pos, size, onClick)
 	local b = make("TextButton", { Text = str, Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = CREAM, BackgroundColor3 = CHIP,
-		AutoButtonColor = true, Size = size, Position = pos, ZIndex = 12 }, boothPanel)
+		AutoButtonColor = true, Size = size, Position = pos, ZIndex = 12 }, page)
 	corner(b, 15)
 	make("UIStroke", { Color = CHIP_LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	make("UITextSizeConstraint", { MaxTextSize = 15 }, b)
@@ -521,7 +556,7 @@ end
 -- 1. Batch year dropdown
 sectionTitle("BATCH YEAR")
 local yearBox = make("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = CREAM, Size = UDim2.new(1, -32, 0, 38),
-	Position = UDim2.fromOffset(16, y), ZIndex = 12 }, boothPanel)
+	Position = UDim2.fromOffset(16, y), ZIndex = 12 }, page)
 corner(yearBox, 10)
 stroke(yearBox, GOLD, 2)
 text(yearBox, "🎓", { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(10, 7), ZIndex = 13 })
@@ -533,7 +568,7 @@ y += 50
 
 local yearList = make("ScrollingFrame", { Size = UDim2.new(1, -32, 0, 0), Position = UDim2.fromOffset(16, listY), BackgroundColor3 = CREAM,
 	ScrollBarThickness = 6, ScrollBarImageColor3 = MAROON, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	Visible = false, ZIndex = 40, ClipsDescendants = true }, boothPanel)
+	Visible = false, ZIndex = 40, ClipsDescendants = true }, page)
 corner(yearList, 10)
 stroke(yearList, GOLD, 2)
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, yearList)
@@ -566,12 +601,29 @@ yearBox.Activated:Connect(function()
 	yearList.CanvasPosition = Vector2.new(0, math.max(0, (index - 2) * (ROW_H + 2)))
 end)
 
--- 2-4. Outfits and pose
+-- 2-3. Outfits
 section("THEN  •  SCHOOL UNIFORM", "th", Config.THEN_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
 section("NOW  •  ALUMNI OUTFIT", "nw", Config.NOW_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
+local lookH = y
+
+-- second page: poses and background
+page, y = pages[2], 0
 local poseIds = {}
 for _, p in ipairs(Config.POSES) do table.insert(poseIds, p.Id) end
 section("YOUR POSE", "pose", poseIds, function(id) return Config.GetPose(id).Name end, 3)
+local groupIds = { "None" }
+for _, p in ipairs(Config.GROUP_POSES) do table.insert(groupIds, p.Id) end
+section("GROUP POSE  •  EVERYONE ON STAGE", "grp", groupIds, function(id) return id == "None" and "Off" or Config.GetGroupPose(id).Name end, 3)
+local sceneIds = {}
+for _, s in ipairs(Config.SCENES) do table.insert(sceneIds, s.Id) end
+section("BACKGROUND  •  NOW PHOTO", "sc", sceneIds, function(id) return Config.GetScene(id).Name end, 2)
+local placeH = y
+
+local pageH = math.max(lookH, placeH)
+for _, p in ipairs(pages) do p.Size = UDim2.new(1, 0, 0, pageH) end
+for i, t in ipairs(tabs) do t.Activated:Connect(function() closeYears() showPage(i) end) end
+showPage(1)
+y = PAGE_Y + pageH
 
 -- 5. The big button and the album note
 local shootBtn = make("TextButton", { Text = "📸  TAKE PHOTO", Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = WHITE,
@@ -590,6 +642,7 @@ local albumNote = text(boothPanel, "Every photo saves to My Album automatically"
 	Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(214, 196, 210), ZIndex = 11 })
 boothPanel.Size = UDim2.fromOffset(PW, y + 26)
 paintChoices()
+page = nil
 
 refreshAlbumNote = function()
 	if state and state.albumCount then
@@ -627,6 +680,8 @@ end)
 -- countdown and flash
 local countLabel = text(gui, "", { Size = UDim2.fromOffset(420, 320), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
 	Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextStrokeTransparency = 0.2, Visible = false, ZIndex = 30 })
+local countSub = text(gui, "", { Size = UDim2.fromOffset(520, 46), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.42, 150),
+	Font = Enum.Font.GothamBlack, TextColor3 = CREAM, TextStrokeTransparency = 0.2, Visible = false, ZIndex = 30 })
 local flashFrame = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 35 }, gui)
 
 local function showResult(photo, result)
@@ -743,11 +798,14 @@ Event.OnClientEvent:Connect(function(kind, a, b)
 	elseif kind == "BoothCountdown" then
 		countLabel.Visible = true
 		countLabel.Text = tostring(a)
+		countSub.Visible = b ~= nil
+		countSub.Text = b and ("Everyone: " .. b .. "!") or ""
 		countLabel.TextTransparency = 0
 		TweenService:Create(countLabel, TweenInfo.new(0.9), { TextTransparency = 0.6 }):Play()
 		if a == 1 then
 			task.delay(1, function()
 				countLabel.Visible = false
+				countSub.Visible = false
 				flashFrame.BackgroundTransparency = 0
 				TweenService:Create(flashFrame, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
 			end)

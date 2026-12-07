@@ -16,6 +16,15 @@ Added 2026-12-07 (place version 20).
 - The data is saved about 8 seconds after a photo is added or deleted, and again when you leave.
 - Year range and album size: `BATCH_YEAR_FIRST`, `BATCH_YEAR_LAST`, `DEFAULT_BATCH_YEAR`, `ALBUM_MAX` in LegendsConfig.
 
+## Group photos and backgrounds (place v27)
+- The booth panel has two tabs: **Your Look** (batch year, THEN and NOW outfits) and **Pose & Place** (your pose, group pose, background).
+- **Group poses** make everyone on the stage do the same pose: Barkada Hug (stand close, arms around), Jump Shot, Grad Cap Toss (caps fly in the NOW picture) and Finger Heart. If anyone on the stage picks a group pose, the whole group uses it.
+- **Backgrounds** for the NOW picture: Reunion Party, Graduation Stage, School Gate, Fiesta. The THEN picture stays the classroom.
+- A 3-2-1 countdown shows "Everyone: <pose>!", then a flash and a camera click.
+- Every person on the stage gets the photo in their own album. The caption says who you were with ("You with Ana & Mark").
+- Jump and cap photos use a taller frame so heads and caps are not cut off (the `Lift` attribute on the built scene).
+- Settings: `GROUP_POSES`, `SCENES`, `SHUTTER_SOUND` in LegendsConfig.
+
 ## Why the photos aren't real screenshots
 Roblox games can't save screenshots. Each photo is saved as a small recipe (who was in it, their uniform, outfit and pose). When someone looks at it, the server rebuilds the people as frozen avatar figures in front of a chalkboard (THEN) or a reunion party wall (NOW), and the screen shows them in a little 3D picture frame (ViewportFrame).
 

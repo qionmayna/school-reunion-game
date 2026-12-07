@@ -72,6 +72,14 @@ local function poseRotations(pose)
 	if pose.HeadTilt then rot.Neck = CFrame.Angles(0, 0, rad(pose.HeadTilt)) end
 	if pose.Lean then rot.Waist = CFrame.Angles(0, 0, rad(-pose.Lean)) end
 	if pose.LegOut then rot.LeftHip = CFrame.Angles(0, 0, rad(-pose.LegOut)) end
+	if pose.Hips then
+		rot.RightHip = CFrame.Angles(rad(pose.Hips), 0, 0)
+		rot.LeftHip = CFrame.Angles(rad(pose.Hips * 0.6), 0, 0)
+	end
+	if pose.Knees then
+		rot.RightKnee = CFrame.Angles(rad(-pose.Knees), 0, 0)
+		rot.LeftKnee = CFrame.Angles(rad(-pose.Knees * 0.8), 0, 0)
+	end
 	return rot
 end
 
@@ -202,10 +210,126 @@ local function block(parent, size, cf, color, material, shape)
 	return p
 end
 
-local function backdrop(era, width)
+local function balloons(m, width, colors)
+	for side = -1, 1, 2 do
+		for i = 1, 4 do
+			local x = side * (width / 2 + 0.8 + (i % 2) * 0.8)
+			local y = 5.2 + i * 0.9
+			block(m, Vector3.new(1.2, 1.4, 1.2), CFrame.new(x, y, -1.8 + (i % 2) * 0.4), colors[(i + side) % #colors + 1], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		end
+	end
+end
+
+local function plant(m, x)
+	block(m, Vector3.new(1.2, 1.4, 1.2), CFrame.new(x, 0.7, -1.6), Color3.fromRGB(150, 90, 55), Enum.Material.Wood, Enum.PartType.Cylinder).CFrame =
+		CFrame.new(x, 0.7, -1.6) * CFrame.Angles(0, 0, math.rad(90))
+	block(m, Vector3.new(2.2, 2.2, 2.2), CFrame.new(x, 2.4, -1.6), Color3.fromRGB(60, 120, 60), Enum.Material.Grass, Enum.PartType.Ball)
+	local flowers = { Color3.fromRGB(240, 90, 130), Color3.fromRGB(255, 210, 70), Color3.fromRGB(255, 255, 255) }
+	for k = 1, 5 do
+		local a = k * 1.3
+		block(m, Vector3.new(0.5, 0.5, 0.5), CFrame.new(x + math.cos(a) * 0.9, 2.6 + math.sin(a * 2) * 0.6, -1.0), flowers[k % 3 + 1], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	end
+end
+
+-- the NOW backgrounds (see Config.SCENES)
+local NOW_SCENES = {}
+
+NOW_SCENES.Party = function(m, W, width)
+	block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(95, 25, 45), Enum.Material.Carpet)
+	block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3), Color3.fromRGB(112, 24, 48), Enum.Material.Fabric)
+	block(m, Vector3.new(width + 2, 1.1, 0.2), CFrame.new(0, 8.4, -2.65), Color3.fromRGB(222, 178, 70), Enum.Material.Metal)
+	for i = 0, math.floor(W / 1.5) do
+		local x = -W / 2 + i * 1.5
+		block(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(x, 10 + math.sin(i * 0.9) * 0.25, -2.6), Color3.fromRGB(255, 230, 160), Enum.Material.Neon, Enum.PartType.Ball)
+	end
+	balloons(m, width, { Color3.fromRGB(222, 178, 70), Color3.fromRGB(245, 245, 250), Color3.fromRGB(170, 40, 70) })
+end
+
+NOW_SCENES.Grad = function(m, W, width)
+	-- wooden stage, navy curtain, a tarpaulin and flowers
+	block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(140, 96, 60), Enum.Material.WoodPlanks)
+	block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3), Color3.fromRGB(26, 36, 84), Enum.Material.Fabric)
+	for i = 0, math.floor(W / 1.2) do   -- curtain folds
+		block(m, Vector3.new(0.35, 16, 0.3), CFrame.new(-W / 2 + i * 1.2, 8, -2.7), Color3.fromRGB(20, 28, 66), Enum.Material.Fabric)
+	end
+	local tw = width + 2
+	block(m, Vector3.new(tw + 0.4, 2.6, 0.2), CFrame.new(0, 7.8, -2.45), Color3.fromRGB(222, 178, 70), Enum.Material.Metal)
+	block(m, Vector3.new(tw, 2.2, 0.2), CFrame.new(0, 7.8, -2.35), Color3.fromRGB(250, 246, 236))
+	block(m, Vector3.new(tw, 0.35, 0.05), CFrame.new(0, 8.6, -2.22), Color3.fromRGB(0, 56, 168))
+	block(m, Vector3.new(tw, 0.35, 0.05), CFrame.new(0, 7.0, -2.22), Color3.fromRGB(206, 17, 38))
+	-- a gold seal in the middle of the tarp
+	block(m, Vector3.new(0.1, 1.0, 1.0), CFrame.new(0, 7.8, -2.2) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(222, 178, 70), Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- podium on the side and flowers
+	local px = width / 2 + 1.6
+	block(m, Vector3.new(1.6, 3.2, 1.2), CFrame.new(-px, 1.6, -1.4), Color3.fromRGB(110, 70, 40), Enum.Material.Wood)
+	block(m, Vector3.new(0.8, 0.8, 0.1), CFrame.new(-px, 2.2, -0.75), Color3.fromRGB(222, 178, 70), Enum.Material.Metal, Enum.PartType.Cylinder).CFrame =
+		CFrame.new(-px, 2.2, -0.75) * CFrame.Angles(0, math.rad(90), 0)
+	plant(m, px)
+	plant(m, -px - 1.8)
+end
+
+NOW_SCENES.Gate = function(m, W, width)
+	-- the school gate on a sunny day
+	block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(170, 166, 158), Enum.Material.Concrete)
+	block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3.4), Color3.fromRGB(150, 200, 236), Enum.Material.SmoothPlastic)
+	block(m, Vector3.new(W, 1.8, 0.8), CFrame.new(0, 0.9, -2.9), Color3.fromRGB(70, 130, 70), Enum.Material.Grass)   -- hedge
+	local gx = width / 2 + 1.4
+	for _, s in ipairs({ -1, 1 }) do
+		block(m, Vector3.new(1.6, 8.5, 1.6), CFrame.new(s * gx, 4.25, -2.2), Color3.fromRGB(150, 80, 62), Enum.Material.Brick)
+		block(m, Vector3.new(2.0, 0.5, 2.0), CFrame.new(s * gx, 8.7, -2.2), Color3.fromRGB(78, 52, 76))
+		block(m, Vector3.new(0.7, 0.7, 0.7), CFrame.new(s * gx, 9.3, -2.2), Color3.fromRGB(255, 236, 180), Enum.Material.Neon, Enum.PartType.Ball)
+		-- open iron gate leaves
+		for b = 0, 4 do
+			block(m, Vector3.new(0.12, 5.5, 0.12), CFrame.new(s * (gx + 1.2 + b * 0.45), 2.9, -2.6), Color3.fromRGB(40, 40, 44), Enum.Material.Metal)
+		end
+	end
+	block(m, Vector3.new(gx * 2 + 1.6, 1.2, 0.6), CFrame.new(0, 8.0, -2.2), Color3.fromRGB(122, 28, 54))         -- arch sign board
+	block(m, Vector3.new(gx * 2 - 1.0, 0.2, 0.1), CFrame.new(0, 8.0, -1.88), Color3.fromRGB(222, 178, 70), Enum.Material.Metal)
+	-- clouds and a tree
+	for _, c in ipairs({ { -width / 2 - 2, 10.4 }, { width / 2 + 3, 11.2 }, { 0.5, 11.8 } }) do
+		block(m, Vector3.new(3.2, 1.2, 0.3), CFrame.new(c[1], c[2], -3.1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	end
+	block(m, Vector3.new(4.5, 4.5, 2), CFrame.new(width / 2 + 4.2, 6.2, -2.8), Color3.fromRGB(70, 120, 60), Enum.Material.Grass, Enum.PartType.Ball)
+end
+
+NOW_SCENES.Fiesta = function(m, W, width)
+	-- sunset fiesta with banderitas and capiz star lanterns
+	block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(176, 120, 80), Enum.Material.Brick)
+	block(m, Vector3.new(W, 8, 0.5), CFrame.new(0, 12, -3), Color3.fromRGB(255, 150, 90), Enum.Material.SmoothPlastic)
+	block(m, Vector3.new(W, 8, 0.5), CFrame.new(0, 4, -3), Color3.fromRGB(255, 200, 120), Enum.Material.SmoothPlastic)
+	-- a bamboo nipa-hut wall low in the back
+	for i = 0, math.floor(W / 0.7) do
+		block(m, Vector3.new(3.2, 0.5, 0.5), CFrame.new(-W / 2 + i * 0.7, 1.6, -2.6), Color3.fromRGB(196, 160, 90), Enum.Material.Wood, Enum.PartType.Cylinder).CFrame =
+			CFrame.new(-W / 2 + i * 0.7, 1.6, -2.6) * CFrame.Angles(0, 0, math.rad(90))
+	end
+	-- banderitas: two strings of little colored flags
+	local colors = { Color3.fromRGB(230, 50, 60), Color3.fromRGB(255, 210, 50), Color3.fromRGB(40, 110, 200), Color3.fromRGB(60, 170, 90), Color3.fromRGB(240, 120, 200) }
+	for row, yy in ipairs({ 9.6, 8.2 }) do
+		local n = math.floor(W / 0.9)
+		for i = 0, n do
+			local x = -W / 2 + i * 0.9 + row * 0.3
+			local sag = math.cos((x / (W / 2)) * math.pi / 2) * 0.6
+			block(m, Vector3.new(0.55, 0.55, 0.05), CFrame.new(x, yy - sag, -2.5) * CFrame.Angles(0, 0, math.rad(45)), colors[(i + row) % #colors + 1])
+		end
+	end
+	-- capiz star lanterns (parol)
+	for _, sx in ipairs({ -width / 2 - 1.6, width / 2 + 1.6 }) do
+		for k = 0, 1 do
+			block(m, Vector3.new(1.3, 1.3, 0.2), CFrame.new(sx, 6.4, -2.2) * CFrame.Angles(0, 0, math.rad(k * 45)), Color3.fromRGB(255, 240, 200), Enum.Material.Neon)
+		end
+		block(m, Vector3.new(0.05, 2.5, 0.05), CFrame.new(sx, 8.2, -2.2), Color3.fromRGB(60, 50, 40))
+	end
+	balloons(m, width + 3, { Color3.fromRGB(230, 50, 60), Color3.fromRGB(255, 210, 50), Color3.fromRGB(40, 110, 200) })
+end
+
+local function backdrop(era, width, sc)
 	local m = Instance.new("Model")
 	m.Name = "Backdrop"
 	local W = width + 14
+	if era == "Now" then
+		(NOW_SCENES[sc] or NOW_SCENES.Party)(m, W, width)
+		return m
+	end
 	if era == "Then" then
 		block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(150, 105, 65), Enum.Material.WoodPlanks)
 		block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3), Color3.fromRGB(240, 228, 200), Enum.Material.Plaster)
@@ -225,24 +349,6 @@ local function backdrop(era, width)
 		block(m, Vector3.new(0.2, 1.4, 1.4), CFrame.new(0, 10.2, -2.7) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(250, 250, 245), nil, Enum.PartType.Cylinder)
 		block(m, Vector3.new(0.06, 0.5, 0.05), CFrame.new(0, 10.4, -2.55), Color3.fromRGB(30, 30, 30))
 		block(m, Vector3.new(0.35, 0.06, 0.05), CFrame.new(0.15, 10.2, -2.55), Color3.fromRGB(30, 30, 30))
-	else
-		block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(95, 25, 45), Enum.Material.Carpet)
-		block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3), Color3.fromRGB(112, 24, 48), Enum.Material.Fabric)
-		block(m, Vector3.new(width + 2, 1.1, 0.2), CFrame.new(0, 8.4, -2.65), Color3.fromRGB(222, 178, 70), Enum.Material.Metal)
-		-- string lights
-		for i = 0, math.floor(W / 1.5) do
-			local x = -W / 2 + i * 1.5
-			block(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(x, 10 + math.sin(i * 0.9) * 0.25, -2.6), Color3.fromRGB(255, 230, 160), Enum.Material.Neon, Enum.PartType.Ball)
-		end
-		-- balloons at both sides
-		local colors = { Color3.fromRGB(222, 178, 70), Color3.fromRGB(245, 245, 250), Color3.fromRGB(170, 40, 70) }
-		for side = -1, 1, 2 do
-			for i = 1, 4 do
-				local x = side * (width / 2 + 0.8 + (i % 2) * 0.8)
-				local y = 5.2 + i * 0.9
-				block(m, Vector3.new(1.2, 1.4, 1.2), CFrame.new(x, y, -1.8 + (i % 2) * 0.4), colors[(i + side) % 3 + 1], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-			end
-		end
 	end
 	return m
 end
@@ -263,19 +369,34 @@ function PhotoStudio.ensure(photo)
 		local f = Instance.new("Folder")
 		f.Name = photo.id
 		local n = math.min(#photo.ppl, Config.BOOTH_MAX_PEOPLE + Config.STUDIO_PHOTO_BUDDIES)
-		local width = math.max(n * SPACING, 5)
+		local group = type(photo.g) == "string" and Config.GetGroupPose(photo.g) or nil
+		local spacing = (group and group.Spacing) or SPACING
+		local width = math.max(n * spacing, 5)
 		for _, era in ipairs({ "Then", "Now" }) do
 			local scene = Instance.new("Model")
 			scene.Name = era
-			backdrop(era, width).Parent = scene
+			backdrop(era, width, photo.sc).Parent = scene
+			if era == "Now" and group and group.Caps then
+				-- graduation caps flying in the air
+				for k = 1, n + 2 do
+					local cx = (k - (n + 3) / 2) * spacing * 0.9
+					local cy = 7.2 + (k % 3) * 0.6
+					local tilt = CFrame.Angles(math.rad(20 + k * 17), math.rad(k * 40), math.rad(-15 + k * 11))
+					local cap = CFrame.new(cx, cy, 0.6) * tilt
+					block(scene, Vector3.new(1.5, 0.12, 1.5), cap, Color3.fromRGB(25, 25, 30))
+					block(scene, Vector3.new(0.45, 0.9, 0.9), cap * CFrame.new(0, -0.28, 0), Color3.fromRGB(25, 25, 30), nil, Enum.PartType.Cylinder).CFrame =
+						cap * CFrame.new(0, -0.28, 0) * CFrame.Angles(0, 0, math.rad(90))
+					block(scene, Vector3.new(0.08, 0.7, 0.08), cap * CFrame.new(0.6, -0.35, 0.3), Color3.fromRGB(222, 178, 70))
+				end
+			end
 			for i = 1, n do
 				local person = photo.ppl[i]
 				local fig, rot = buildPerson(person, era)
 				if fig then
-					local x = (i - (n + 1) / 2) * SPACING
+					local x = (i - (n + 1) / 2) * spacing
 					local hum = fig:FindFirstChildOfClass("Humanoid")
 					local root = fig:FindFirstChild("HumanoidRootPart")
-					local y = (hum and hum.HipHeight or 2) + root.Size.Y / 2
+					local y = (hum and hum.HipHeight or 2) + root.Size.Y / 2 + ((group and group.Jump) or 0)
 					-- face the camera, turned a little toward the middle of the group
 					local cf = CFrame.new(x, y, 0) * CFrame.Angles(0, math.rad(180 - x * 4), 0)
 					solve(fig, cf, rot)
@@ -283,6 +404,7 @@ function PhotoStudio.ensure(photo)
 				end
 			end
 			scene:SetAttribute("Width", width)
+			scene:SetAttribute("Lift", (group and (group.Jump or (group.Caps and 1.2))) or 0)
 			scene.Parent = f
 		end
 		f:SetAttribute("People", n)

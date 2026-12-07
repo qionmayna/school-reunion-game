@@ -380,7 +380,7 @@ end
 local function getChoice(player)
 	local c = choices[player]
 	if not c then
-		c = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile" }
+		c = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile", grp = "None", sc = Config.SCENES[1].Id }
 		choices[player] = c
 	end
 	if not c.yr then
@@ -443,7 +443,15 @@ local function addToAlbum(player, photo)
 	return { saved = true, pinned = pinned, count = #p.album }
 end
 
+local shutter = Instance.new("Sound")
+shutter.Name = "Shutter"
+shutter.SoundId = Config.SHUTTER_SOUND
+shutter.Volume = 0.8
+shutter.RollOffMaxDistance = 60
+shutter.Parent = booth:FindFirstChild("CameraBody") or booth:FindFirstChildWhichIsA("BasePart", true)
+
 local function flash()
+	if shutter.Parent then shutter:Play() end
 	if not flashLight then return end
 	flashLight.Brightness = 10
 	TweenService:Create(flashLight, TweenInfo.new(0.6), { Brightness = 0 }):Play()
@@ -456,8 +464,20 @@ local function takePhoto(trigger)
 	if #people == 0 then notice(trigger, "Step onto the photobooth stage first, then take the photo!") return end
 	boothBusy = true
 	local ok, err = pcall(function()
+		-- the group pose and background: the person who pressed the button decides,
+		-- otherwise the first person on the stage who picked a group pose
+		local tc = getChoice(trigger)
+		local grp = Config.GetGroupPose(tc.grp) and tc.grp or nil
+		if not grp then
+			for _, pl in ipairs(people) do
+				local g = getChoice(pl).grp
+				if Config.GetGroupPose(g) then grp = g break end
+			end
+		end
+		local sc = Config.GetScene(tc.sc) and tc.sc or Config.SCENES[1].Id
+		local grpName = grp and Config.GetGroupPose(grp).Name or nil
 		for s = Config.BOOTH_COUNTDOWN, 1, -1 do
-			for _, pl in ipairs(people) do Event:FireClient(pl, "BoothCountdown", s) end
+			for _, pl in ipairs(people) do Event:FireClient(pl, "BoothCountdown", s, grpName) end
 			task.wait(1)
 		end
 		people = playersInBooth()     -- whoever is still on the stage
@@ -466,22 +486,22 @@ local function takePhoto(trigger)
 		local ppl = {}
 		for _, pl in ipairs(people) do
 			local c = getChoice(pl)
-			table.insert(ppl, { u = pl.UserId, n = pl.DisplayName, p = c.pose, th = c.th, nw = c.nw, yr = c.yr })
+			table.insert(ppl, { u = pl.UserId, n = pl.DisplayName, p = grp or c.pose, th = c.th, nw = c.nw, yr = c.yr })
 		end
 		if RunService:IsStudio() then
 			-- pretend batchmates so a group photo can be tested alone
 			for b = 1, Config.STUDIO_PHOTO_BUDDIES do
 				local pose = Config.POSES[math.random(#Config.POSES)].Id
-				table.insert(ppl, { u = -b, n = "Test Batchmate " .. b, p = pose, yr = getChoice(trigger).yr,
+				table.insert(ppl, { u = -b, n = "Test Batchmate " .. b, p = grp or pose, yr = getChoice(trigger).yr,
 					th = Config.THEN_OUTFITS[math.random(#Config.THEN_OUTFITS)], nw = Config.NOW_OUTFITS[math.random(#Config.NOW_OUTFITS)] })
 			end
 		end
-		local photo = { id = HttpService:GenerateGUID(false):gsub("-", ""):sub(1, 16), t = os.time(), ppl = ppl }
+		local photo = { id = HttpService:GenerateGUID(false):gsub("-", ""):sub(1, 16), t = os.time(), ppl = ppl, g = grp, sc = sc }
 		knownPhotos[photo.id] = photo
 		task.spawn(PhotoStudio.ensure, photo)
 		for _, pl in ipairs(people) do
 			local result = addToAlbum(pl, photo)
-			if getChoice(pl).pose == "Silly" then addStat(pl, "SillyPhotos", 1) end
+			if not grp and getChoice(pl).pose == "Silly" then addStat(pl, "SillyPhotos", 1) end
 			for _, other in ipairs(people) do
 				if other ~= pl then addToSet(pl, "Friends", tostring(other.UserId)) end
 			end
@@ -567,6 +587,8 @@ function handlers.BoothChoice(player, kind, value)
 	if kind == "th" and validChoice(Config.THEN_OUTFITS, value) then c.th = value
 	elseif kind == "nw" and validChoice(Config.NOW_OUTFITS, value) then c.nw = value
 	elseif kind == "pose" and type(value) == "string" and Config.GetPose(value) then c.pose = value
+	elseif kind == "grp" and (value == "None" or Config.GetGroupPose(value)) then c.grp = value
+	elseif kind == "sc" and Config.GetScene(value) then c.sc = value
 	elseif kind == "yr" and validYear(value) then
 		c.yr = value
 		local p = profiles[player]

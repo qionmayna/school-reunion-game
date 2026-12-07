@@ -50,8 +50,41 @@ Config.POSES = {
 	{ Id = "Silly", Name = "Silly!", R = { Up = 150, BendIn = -30 }, L = { Up = 70, Fwd = 20, BendIn = -40 }, HeadTilt = 18, Lean = 10, LegOut = 25 },
 }
 
+-- GROUP POSES: when one is picked, EVERYONE on the stage does it together.
+--   Spacing = how close people stand (normal is 3.1)
+--   Jump = how high everyone jumps (studs), Hips/Knees = bend the legs (degrees)
+--   Caps = graduation caps fly in the air in the NOW picture
+Config.GROUP_POSES = {
+	{ Id = "Hug",     Name = "Barkada Hug",   R = { Up = 82, Fwd = 22, BendIn = 28 }, L = { Up = 82, Fwd = 22, BendIn = 28 }, HeadTilt = 7, Spacing = 2.5 },
+	{ Id = "Jump",    Name = "Jump Shot",     R = { Up = 150 }, L = { Up = 150 }, Jump = 1.3, Hips = 40, Knees = 75 },
+	{ Id = "CapToss", Name = "Grad Cap Toss", R = { Up = 165, BendIn = -10 }, L = { Up = 60, Bend = 15 }, Caps = true },
+	{ Id = "Heart",   Name = "Finger Heart",  R = { Up = 12, Fwd = 75, Bend = 105 }, L = { Up = 6, Bend = 10 }, HeadTilt = -10 },
+}
+
+-- Backgrounds for the NOW picture (the THEN picture is always the classroom)
+Config.SCENES = {
+	{ Id = "Party",  Name = "Reunion Party" },
+	{ Id = "Grad",   Name = "Graduation Stage" },
+	{ Id = "Gate",   Name = "School Gate" },
+	{ Id = "Fiesta", Name = "Fiesta" },
+}
+
+-- Camera click when the photo is taken (Roblox licensed sound effect by Pro Sound Effects)
+Config.SHUTTER_SOUND = "rbxassetid://9113678227"
+
 function Config.GetPose(id)
 	for _, p in ipairs(Config.POSES) do if p.Id == id then return p end end
+	for _, p in ipairs(Config.GROUP_POSES) do if p.Id == id then return p end end
+	return nil
+end
+
+function Config.GetGroupPose(id)
+	for _, p in ipairs(Config.GROUP_POSES) do if p.Id == id then return p end end
+	return nil
+end
+
+function Config.GetScene(id)
+	for _, s in ipairs(Config.SCENES) do if s.Id == id then return s end end
 	return nil
 end
 
