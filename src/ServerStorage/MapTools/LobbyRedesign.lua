@@ -65,6 +65,82 @@ local SERIF = okFont and Enum.Font.Merriweather or Enum.Font.Garamond
 local FT = 2.1     -- floor top inside the lobby
 local TOP = 18     -- top of the walls
 
+-- The little script that makes the spawn ring pulse. It is put inside
+-- the SpawnGlow model and runs by itself when the game starts.
+local PULSE_SOURCE = [[
+-- SpawnPulse (Script): makes the lobby spawn ring gently "breathe".
+-- It slowly fades the outer halo and the cyan light up and down, forever.
+local TweenService = game:GetService("TweenService")
+local glow = script.Parent
+local halo = glow:WaitForChild("SpawnHalo")
+local light = glow:WaitForChild("GlowLight"):WaitForChild("PointLight")
+
+-- 1.6 seconds each way, smooth, repeat forever (-1), and reverse each time (true)
+local info = TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+TweenService:Create(halo, info, { Transparency = 0.9 }):Play()
+TweenService:Create(light, info, { Brightness = 1 }):Play()
+]]
+
+-- Builds the glowing spawn marker: a bright neon ring, a soft halo around it,
+-- a diamond in the middle, a cyan light, and the pulse script.
+local function buildSpawnGlow(parent, center)
+	local glow = Instance.new("Model")
+	glow.Name = "SpawnGlow"
+	local function flat(name, size, cf, color, transparency, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		if shape then p.Shape = shape end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = (name == "SpawnInner") and Enum.Material.Slate or Enum.Material.Neon
+		p.Transparency = transparency
+		p.Parent = glow
+		return p
+	end
+	local function disc(name, diameter, y, color, transparency)
+		return flat(name, Vector3.new(0.04, diameter, diameter), CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, 0, math.rad(90)), color, transparency, Enum.PartType.Cylinder)
+	end
+	local bright = Color3.fromRGB(0, 210, 255)
+	disc("SpawnHalo", 11, FT + 0.025, Color3.fromRGB(0, 190, 255), 0.45)       -- soft outer glow (pulses)
+	disc("SpawnRing", 9.4, FT + 0.035, bright, 0)                               -- bright ring
+	disc("SpawnInner", 7.8, FT + 0.045, Color3.fromRGB(224, 218, 208), 0)      -- floor inside the ring
+	disc("InnerGlow", 7.8, FT + 0.05, bright, 0.8)                              -- faint cyan wash inside
+	-- a few soft sparkles floating up from the ring (built-in Roblox sparkle, no Toolbox)
+	local emitterPart = flat("Sparkles", Vector3.new(8, 0.05, 8), CFrame.new(center.X, FT + 0.1, center.Z), bright, 1)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(Color3.fromRGB(150, 245, 255))
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	pe.Lifetime = NumberRange.new(1.5, 2.5)
+	pe.Rate = 8                       -- small number: phone friendly
+	pe.Speed = NumberRange.new(1, 2)
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.Parent = emitterPart
+	flat("SpawnIcon", Vector3.new(1.4, 0.06, 1.4), CFrame.new(center.X, FT + 0.06, center.Z) * CFrame.Angles(0, math.rad(45), 0), bright, 0)
+	-- one soft cyan light just above the floor (only one: kind to phones)
+	local holder = flat("GlowLight", Vector3.new(0.2, 0.2, 0.2), CFrame.new(center.X, FT + 1.5, center.Z), bright, 1)
+	local light = Instance.new("PointLight")
+	light.Color = COL.Cyan
+	light.Range = 12
+	light.Brightness = 3
+	light.Shadows = false
+	light.Parent = holder
+	-- the pulse script (setting Source works when run from Studio, which is the only place build runs)
+	local s = Instance.new("Script")
+	s.Name = "SpawnPulse"
+	local ok = pcall(function() s.Source = PULSE_SOURCE end)
+	if ok then s.Parent = glow else s:Destroy() end
+	glow.Parent = parent
+	return glow
+end
+
 function M.build()
 	local old = workspace:FindFirstChild("LobbyRedesign")
 	if old then old:Destroy() end
@@ -386,9 +462,7 @@ function M.build()
 	for _, x in ipairs({ -6.1, 6.1 }) do
 		deco{ Name = "RunnerEdge", Size = Vector3.new(0.25, 0.03, 32), Position = Vector3.new(x, 2.115, 100), Color = COL.Plum, Parent = F.Interior }
 	end
-	deco{ Name = "SpawnRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.04, 9, 9), CFrame = CFrame.new(0, 2.13, 100) * CFrame.Angles(0, 0, math.rad(90)), Color = COL.Cyan, Material = Enum.Material.Neon, Transparency = 0.35, Parent = F.Interior }
-	deco{ Name = "SpawnInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, 8.2, 8.2), CFrame = CFrame.new(0, 2.14, 100) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(224, 218, 208), Material = Enum.Material.Slate, Parent = F.Interior }
-	deco{ Name = "SpawnIcon", Size = Vector3.new(1.4, 0.06, 1.4), CFrame = CFrame.new(0, 2.15, 100) * CFrame.Angles(0, math.rad(45), 0), Color = COL.Cyan, Material = Enum.Material.Neon, Transparency = 0.35, Parent = F.Interior }
+	buildSpawnGlow(F.Interior, Vector3.new(0, 0, 100))
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "SpawnLocation"
 	spawn.Anchored = true
@@ -749,6 +823,21 @@ function M.build()
 	model:SetAttribute("Placed", false)
 	model.Parent = workspace
 	return count .. " parts built (review copy at x = +" .. M.REVIEW_OFFSET.X .. ")"
+end
+
+-- Upgrades the spawn marker of a lobby that is already built (old flat ring -> glowing one)
+function M.upgradeSpawnGlow()
+	local lobby = workspace.School:FindFirstChild("Lobby")
+	if not (lobby and lobby:GetAttribute("Placed")) then lobby = workspace:FindFirstChild("LobbyRedesign") end
+	if not lobby then return "No new lobby found." end
+	local interior = lobby.Interior
+	local spawn = interior.SpawnLocation
+	for _, n in ipairs({ "SpawnRing", "SpawnInner", "SpawnIcon", "SpawnGlow" }) do
+		local old = interior:FindFirstChild(n)
+		if old then old:Destroy() end
+	end
+	buildSpawnGlow(interior, spawn.Position)
+	return "Spawn ring now glows at " .. tostring(spawn.Position)
 end
 
 -- names of the lobby markers inside GameplayMarkers
