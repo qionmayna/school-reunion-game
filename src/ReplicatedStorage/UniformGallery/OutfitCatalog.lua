@@ -40,49 +40,49 @@ Catalog.Bays = {
 Catalog.Outfits = {
 	BluePolo = {
 		Name = "Blue Uniform", Style = "Polo, Navy Tie & Trousers", Bay = "Blue",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload BluePolo_Shirt.png and BluePolo_Pants.png
+		ShirtTemplate = 137632006686623, PantsTemplate = 130088491432895,   -- uploaded BluePolo_Shirt.png / BluePolo_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	BlueBlouse = {
 		Name = "Blue Uniform", Style = "Sailor Blouse & Pleated Skirt", Bay = "Blue",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload BlueBlouse_Shirt.png and BlueBlouse_Pants.png
+		ShirtTemplate = 101780860507963, PantsTemplate = 110234994794804,   -- uploaded BlueBlouse_Shirt.png / BlueBlouse_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	PERaglan = {
 		Name = "PE Uniform", Style = "Raglan Shirt & Joggers", Bay = "PE",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload PERaglan_Shirt.png and PERaglan_Pants.png
+		ShirtTemplate = 120274941180586, PantsTemplate = 109051427206015,   -- uploaded PERaglan_Shirt.png / PERaglan_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	PEStripe = {
 		Name = "PE Uniform", Style = "Striped Shirt & Joggers", Bay = "PE",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload PEStripe_Shirt.png and PEStripe_Pants.png
+		ShirtTemplate = 72002990148732, PantsTemplate = 132738206220466,    -- uploaded PEStripe_Shirt.png / PEStripe_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	MaroonPolo = {
 		Name = "Maroon Uniform", Style = "Polo, Maroon Tie & Trousers", Bay = "Maroon",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload MaroonPolo_Shirt.png and MaroonPolo_Pants.png
+		ShirtTemplate = 128392720606426, PantsTemplate = 81101932887642,    -- uploaded MaroonPolo_Shirt.png / MaroonPolo_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	MaroonBlouse = {
 		Name = "Maroon Uniform", Style = "Blouse & Plaid Skirt", Bay = "Maroon",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload MaroonBlouse_Shirt.png and MaroonBlouse_Pants.png
+		ShirtTemplate = 125279895305641, PantsTemplate = 72608402474372,    -- uploaded MaroonBlouse_Shirt.png / MaroonBlouse_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	AlumniBarong = {
 		Name = "Alumni Formal", Style = "Barong Tagalog & Black Trousers", Bay = "Alumni",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload AlumniBarong_Shirt.png and AlumniBarong_Pants.png
+		ShirtTemplate = 97320201649906, PantsTemplate = 92175567444057,     -- uploaded AlumniBarong_Shirt.png / AlumniBarong_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		Accessories = {},
 	},
 	AlumniFilipiniana = {
 		Name = "Alumni Formal", Style = "Filipiniana & Long Plum Skirt", Bay = "Alumni",
-		ShirtTemplate = 0, PantsTemplate = 0,       -- PLACEHOLDER: upload AlumniFilipiniana_Shirt.png and AlumniFilipiniana_Pants.png
+		ShirtTemplate = 85184679585470, PantsTemplate = 111858567500225,    -- uploaded AlumniFilipiniana_Shirt.png / AlumniFilipiniana_Pants.png
 		ShirtAssetId = 0, PantsAssetId = 0,
 		-- Optional: a 3D long skirt and butterfly sleeves you made yourself, e.g.
 		-- { AssetId = 0, Type = "DressSkirt", Layered = true }
