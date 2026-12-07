@@ -14,6 +14,12 @@ script lives in Studio's Explorer.
 | `ServerScriptService/UniformGalleryServer.server.lua` | ServerScriptService > UniformGalleryServer (Script) | Checks each request, dresses only the player who asked, Restore My Outfit, cooldown, keeps the uniform after respawning. |
 | `StarterPlayer/StarterPlayerScripts/UniformGalleryClient.client.lua` | StarterPlayer > StarterPlayerScripts > UniformGalleryClient (LocalScript) | The preview window with Wear Uniform / Restore My Outfit / Cancel, for mouse, touch and controller. |
 
+| `ReplicatedStorage/HallwayTag/TagConfig.lua` | ReplicatedStorage > HallwayTag > TagConfig (ModuleScript) | All the numbers for Hall Monitor tag: round time, speeds, points, players needed. |
+| `ServerScriptService/HallwayTagServer.server.lua` | ServerScriptService > HallwayTagServer (Script) | The tag referee: waiting area, countdown, picks the Hall Monitor, tagging, high-five rescue, bell, winners, points. |
+| `StarterPlayer/StarterPlayerScripts/HallwayTagClient.client.lua` | StarterPlayer > StarterPlayerScripts > HallwayTagClient (LocalScript) | The tag screens: status bar with time, your role badge, big messages. |
+
+ReplicatedStorage > HallwayTag also holds a RemoteEvent named `TagMessage`.
+
 ReplicatedStorage > UniformGallery also holds two empty helpers the scripts need: a RemoteFunction
 named `RequestOutfit` and a RemoteEvent named `OutfitNotice`.
 
