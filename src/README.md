@@ -9,6 +9,15 @@ script lives in Studio's Explorer.
 | `ServerStorage/MapBuilder.lua` | ServerStorage > MapBuilder (ModuleScript) | Our own building toolbox: walls, roofs, windows, signs, trees, furniture. The whole school map is built with it. |
 | `ServerStorage/MapTools/Step1Polish.lua` | ServerStorage > MapTools > Step1Polish (ModuleScript) | One-time Step 1 upgrade, already run: Guardian statue, Filipino uniforms, seats, tag waiting area, campus directory, and the invisible GameplayMarkers. Never runs during play. |
 | `ServerStorage/MapTools/LobbyRedesign.lua` | ServerStorage > MapTools > LobbyRedesign (ModuleScript) | The new lobby from the reference picture. `build()` makes a review copy 250 studs to the side, `swap()` puts it in place (the old lobby is kept in ServerStorage > OldLobby_Backup), `restore()` undoes the swap. Never runs during play. |
+| `ServerStorage/MapTools/UniformGalleryBuilder.lua` | ServerStorage > MapTools > UniformGalleryBuilder (ModuleScript) | Builds the Uniform Gallery on the lobby's left wall: 4 bays, 8 display characters, one "Preview & Wear" prompt each. Old display kept in ServerStorage > Backups. Never runs during play. |
+| `ReplicatedStorage/UniformGallery/OutfitCatalog.lua` | ReplicatedStorage > UniformGallery > OutfitCatalog (ModuleScript) | The list of wearable uniforms. Put uploaded clothing image ids here (`ShirtTemplate` / `PantsTemplate`). 0 = not uploaded yet. |
+| `ServerScriptService/UniformGalleryServer.server.lua` | ServerScriptService > UniformGalleryServer (Script) | Checks each request, dresses only the player who asked, Restore My Outfit, cooldown, keeps the uniform after respawning. |
+| `StarterPlayer/StarterPlayerScripts/UniformGalleryClient.client.lua` | StarterPlayer > StarterPlayerScripts > UniformGalleryClient (LocalScript) | The preview window with Wear Uniform / Restore My Outfit / Cancel, for mouse, touch and controller. |
+
+ReplicatedStorage > UniformGallery also holds two empty helpers the scripts need: a RemoteFunction
+named `RequestOutfit` and a RemoteEvent named `OutfitNotice`.
+
+The clothing pictures to upload are in `../clothing-templates/` (one `_Shirt.png` and one `_Pants.png` per outfit).
 
 ### Swapping in the new lobby
 
