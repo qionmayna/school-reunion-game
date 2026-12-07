@@ -8,6 +8,16 @@ script lives in Studio's Explorer.
 |---|---|---|
 | `ServerStorage/MapBuilder.lua` | ServerStorage > MapBuilder (ModuleScript) | Our own building toolbox: walls, roofs, windows, signs, trees, furniture. The whole school map is built with it. |
 | `ServerStorage/MapTools/Step1Polish.lua` | ServerStorage > MapTools > Step1Polish (ModuleScript) | One-time Step 1 upgrade, already run: Guardian statue, Filipino uniforms, seats, tag waiting area, campus directory, and the invisible GameplayMarkers. Never runs during play. |
+| `ServerStorage/MapTools/LobbyRedesign.lua` | ServerStorage > MapTools > LobbyRedesign (ModuleScript) | The new lobby from the reference picture. `build()` makes a review copy 250 studs to the side, `swap()` puts it in place (the old lobby is kept in ServerStorage > OldLobby_Backup), `restore()` undoes the swap. Never runs during play. |
+
+### Swapping in the new lobby
+
+In Studio open View > Command Bar, paste one line, press Enter:
+
+```lua
+require(game.ServerStorage.MapTools.LobbyRedesign:Clone()).swap()     -- new lobby in
+require(game.ServerStorage.MapTools.LobbyRedesign:Clone()).restore()  -- old lobby back
+```
 
 ## How to restore a script
 
