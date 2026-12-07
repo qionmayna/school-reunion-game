@@ -1,0 +1,301 @@
+--[[
+  PhotoStudio  (ModuleScript inside LegendsServer)
+  ---------------------------------------------------------------
+  Turns a saved photo "recipe" into two little 3D scenes that screens can show:
+
+     THEN  - everyone in their school uniform, in front of a chalkboard
+     NOW   - everyone in alumni formal wear, at the reunion party
+
+  A recipe looks like:
+     { id = "ab12...", t = <time>, ppl = {
+         { u = <UserId>, n = "Name", p = "Wave", th = "BluePolo", nw = "AlumniBarong" }, ... } }
+
+  Each person is rebuilt from their Roblox avatar (face, hair, skin), dressed in
+  the chosen uniform, bent into the chosen pose and frozen in place (anchored).
+  The result goes into ReplicatedStorage > Legends > PhotoCache > <id>, with a
+  "Then" and a "Now" model. Screens copy them into ViewportFrames.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local folder = ReplicatedStorage:WaitForChild("Legends")
+local Config = require(folder:WaitForChild("LegendsConfig"))
+local Cache = folder:WaitForChild("PhotoCache")
+local Catalog = require(ReplicatedStorage:WaitForChild("UniformGallery"):WaitForChild("OutfitCatalog"))
+
+local PhotoStudio = {}
+
+local SPACING = 3.1
+local CACHE_LIMIT = 120
+local descCache = {}      -- [userId] = HumanoidDescription
+local building = {}       -- [photoId] = true while being built
+
+local SKINS = { Color3.fromRGB(224, 172, 128), Color3.fromRGB(198, 140, 100), Color3.fromRGB(240, 200, 160), Color3.fromRGB(170, 120, 85) }
+
+local function plainDescription(u)
+	local d = Instance.new("HumanoidDescription")
+	local skin = SKINS[(math.abs(u) % #SKINS) + 1]
+	d.HeadColor, d.TorsoColor, d.LeftArmColor, d.RightArmColor, d.LeftLegColor, d.RightLegColor = skin, skin, skin, skin, skin, skin
+	return d
+end
+
+local function descriptionFor(u)
+	if descCache[u] then return descCache[u] end
+	local d
+	if type(u) == "number" and u > 0 then
+		local ok, result = pcall(function() return Players:GetHumanoidDescriptionFromUserId(u) end)
+		if ok and result then d = result end
+	end
+	d = d or plainDescription(tonumber(u) or 0)
+	descCache[u] = d
+	return d
+end
+
+------------------------------------------------------------------------
+-- Poses: bend the joints, then work out where every body part ends up
+------------------------------------------------------------------------
+local function rad(d) return math.rad(d or 0) end
+
+-- turns a pose from LegendsConfig into a rotation for each joint name
+local function poseRotations(pose)
+	local rot = {}
+	if not pose then return rot end
+	for _, side in ipairs({ "Right", "Left" }) do
+		local arm = (side == "Right") and pose.R or pose.L
+		local s = (side == "Right") and 1 or -1
+		if arm then
+			rot[side .. "Shoulder"] = CFrame.Angles(rad(arm.Fwd), 0, s * rad(arm.Up))
+			rot[side .. "Elbow"] = CFrame.Angles(rad(arm.Bend), 0, -s * rad(arm.BendIn))
+		end
+	end
+	if pose.HeadTilt then rot.Neck = CFrame.Angles(0, 0, rad(pose.HeadTilt)) end
+	if pose.Lean then rot.Waist = CFrame.Angles(0, 0, rad(-pose.Lean)) end
+	if pose.LegOut then rot.LeftHip = CFrame.Angles(0, 0, rad(-pose.LegOut)) end
+	return rot
+end
+
+-- places every part from the HumanoidRootPart outward, following the joints
+-- (avatars use AnimationConstraint joints; older rigs use Motor6D)
+local function solve(model, rootCF, rot)
+	rot = rot or {}
+	local I = CFrame.identity
+	local root = model:FindFirstChild("HumanoidRootPart")
+	root.CFrame = rootCF
+	local known = { [root] = true }
+	local links = {}
+	for _, j in ipairs(model:GetDescendants()) do
+		if j:IsA("AnimationConstraint") and j.Attachment0 and j.Attachment1 then
+			local a0, a1 = j.Attachment0, j.Attachment1
+			if a0.Parent:IsA("BasePart") and a1.Parent:IsA("BasePart") then
+				table.insert(links, { a = a0.Parent, b = a1.Parent, ab = a0.CFrame * (rot[j.Name] or I) * a1.CFrame:Inverse() })
+			end
+		elseif j:IsA("JointInstance") and j.Part0 and j.Part1 and not j:FindFirstAncestorWhichIsA("Accoutrement") then
+			table.insert(links, { a = j.Part0, b = j.Part1, ab = j.C0 * (rot[j.Name] or I) * j.C1:Inverse() })
+		elseif j:IsA("RigidConstraint") and j.Attachment0 and j.Attachment1 and not j:FindFirstAncestorWhichIsA("Accoutrement") then
+			local a0, a1 = j.Attachment0, j.Attachment1
+			if a0.Parent:IsA("BasePart") and a1.Parent:IsA("BasePart") then
+				table.insert(links, { a = a0.Parent, b = a1.Parent, ab = a0.CFrame * a1.CFrame:Inverse() })
+			end
+		end
+	end
+	local progress = true
+	while progress do
+		progress = false
+		for _, l in ipairs(links) do
+			if known[l.a] and not known[l.b] then
+				l.b.CFrame = l.a.CFrame * l.ab
+				known[l.b], progress = true, true
+			elseif known[l.b] and not known[l.a] then
+				l.a.CFrame = l.b.CFrame * l.ab:Inverse()
+				known[l.a], progress = true, true
+			end
+		end
+	end
+	-- hair and hats: line up each accessory's attachment with the matching one on the body
+	local bodyAttachments = {}
+	for _, part in ipairs(model:GetChildren()) do
+		if part:IsA("BasePart") then
+			for _, a in ipairs(part:GetChildren()) do
+				if a:IsA("Attachment") then bodyAttachments[a.Name] = a end
+			end
+		end
+	end
+	for _, acc in ipairs(model:GetChildren()) do
+		local handle = acc:IsA("Accoutrement") and acc:FindFirstChild("Handle")
+		if handle then
+			for _, a in ipairs(handle:GetChildren()) do
+				local match = a:IsA("Attachment") and bodyAttachments[a.Name]
+				if match then
+					handle.CFrame = match.Parent.CFrame * match.CFrame * a.CFrame:Inverse()
+					break
+				end
+			end
+		end
+	end
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- One person, dressed for THEN or NOW
+------------------------------------------------------------------------
+local function buildPerson(person, era)
+	local desc = descriptionFor(person.u):Clone()
+	-- 3D layered clothing would cover the uniform, so it comes off; hair and hats stay
+	local keep = {}
+	for _, acc in ipairs(desc:GetAccessories(true)) do
+		if not acc.IsLayered then table.insert(keep, acc) end
+	end
+	desc:SetAccessories(keep, true)
+	local outfit = Catalog.Get(era == "Then" and person.th or person.nw)
+	desc.Shirt = outfit and outfit.ShirtAssetId or 0
+	desc.Pants = outfit and outfit.PantsAssetId or 0
+	desc.GraphicTShirt = 0
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	if not ok or not model then
+		warn("[PhotoStudio] Couldn't build", person.n, model)
+		return nil
+	end
+	for _, s in ipairs(model:GetDescendants()) do
+		if s:IsA("LuaSourceContainer") then s:Destroy() end
+	end
+	if outfit and (outfit.ShirtTemplate or 0) > 0 then
+		for _, c in ipairs(model:GetChildren()) do if c:IsA("Shirt") or c:IsA("ShirtGraphic") then c:Destroy() end end
+		local shirt = Instance.new("Shirt")
+		shirt.ShirtTemplate = "rbxassetid://" .. outfit.ShirtTemplate
+		shirt.Parent = model
+	end
+	if outfit and (outfit.PantsTemplate or 0) > 0 then
+		for _, c in ipairs(model:GetChildren()) do if c:IsA("Pants") then c:Destroy() end end
+		local pants = Instance.new("Pants")
+		pants.PantsTemplate = "rbxassetid://" .. outfit.PantsTemplate
+		pants.Parent = model
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	model.Name = person.n or "Batchmate"
+	return model, poseRotations(Config.GetPose(person.p))
+end
+
+------------------------------------------------------------------------
+-- Backgrounds (made of parts: text can't be drawn inside a 3D picture frame,
+-- so the screen adds the words on top)
+------------------------------------------------------------------------
+local function block(parent, size, cf, color, material, shape)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Material = material or Enum.Material.SmoothPlastic
+	if shape then p.Shape = shape end
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function backdrop(era, width)
+	local m = Instance.new("Model")
+	m.Name = "Backdrop"
+	local W = width + 14
+	if era == "Then" then
+		block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(150, 105, 65), Enum.Material.WoodPlanks)
+		block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3), Color3.fromRGB(240, 228, 200), Enum.Material.Plaster)
+		block(m, Vector3.new(W, 1.2, 0.6), CFrame.new(0, 0.6, -2.75), Color3.fromRGB(110, 70, 40), Enum.Material.Wood)
+		local bw = width + 3
+		block(m, Vector3.new(bw + 0.6, 5.4, 0.3), CFrame.new(0, 5.9, -2.7), Color3.fromRGB(120, 78, 40), Enum.Material.Wood)
+		block(m, Vector3.new(bw, 4.8, 0.3), CFrame.new(0, 5.9, -2.6), Color3.fromRGB(38, 70, 52), Enum.Material.Slate)
+		block(m, Vector3.new(bw, 0.15, 0.5), CFrame.new(0, 3.45, -2.35), Color3.fromRGB(120, 78, 40), Enum.Material.Wood)
+		-- chalk doodles
+		local chalk = Color3.fromRGB(235, 235, 225)
+		for i = 0, 4 do
+			block(m, Vector3.new(1.4 - i * 0.15, 0.08, 0.05), CFrame.new(-bw / 2 + 1.6, 7.4 - i * 0.45, -2.42), chalk)
+		end
+		block(m, Vector3.new(0.9, 0.9, 0.05), CFrame.new(bw / 2 - 1.5, 7.1, -2.42) * CFrame.Angles(0, 0, math.rad(45)), chalk)
+		block(m, Vector3.new(0.75, 0.75, 0.06), CFrame.new(bw / 2 - 1.5, 7.1, -2.4) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(38, 70, 52))
+		-- wall clock
+		block(m, Vector3.new(0.2, 1.4, 1.4), CFrame.new(0, 10.2, -2.7) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(250, 250, 245), nil, Enum.PartType.Cylinder)
+		block(m, Vector3.new(0.06, 0.5, 0.05), CFrame.new(0, 10.4, -2.55), Color3.fromRGB(30, 30, 30))
+		block(m, Vector3.new(0.35, 0.06, 0.05), CFrame.new(0.15, 10.2, -2.55), Color3.fromRGB(30, 30, 30))
+	else
+		block(m, Vector3.new(W, 0.4, 14), CFrame.new(0, -0.2, 3), Color3.fromRGB(95, 25, 45), Enum.Material.Carpet)
+		block(m, Vector3.new(W, 16, 0.5), CFrame.new(0, 8, -3), Color3.fromRGB(112, 24, 48), Enum.Material.Fabric)
+		block(m, Vector3.new(width + 2, 1.1, 0.2), CFrame.new(0, 8.4, -2.65), Color3.fromRGB(222, 178, 70), Enum.Material.Metal)
+		-- string lights
+		for i = 0, math.floor(W / 1.5) do
+			local x = -W / 2 + i * 1.5
+			block(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(x, 10 + math.sin(i * 0.9) * 0.25, -2.6), Color3.fromRGB(255, 230, 160), Enum.Material.Neon, Enum.PartType.Ball)
+		end
+		-- balloons at both sides
+		local colors = { Color3.fromRGB(222, 178, 70), Color3.fromRGB(245, 245, 250), Color3.fromRGB(170, 40, 70) }
+		for side = -1, 1, 2 do
+			for i = 1, 4 do
+				local x = side * (width / 2 + 0.8 + (i % 2) * 0.8)
+				local y = 5.2 + i * 0.9
+				block(m, Vector3.new(1.2, 1.4, 1.2), CFrame.new(x, y, -1.8 + (i % 2) * 0.4), colors[(i + side) % 3 + 1], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			end
+		end
+	end
+	return m
+end
+
+------------------------------------------------------------------------
+-- Build a photo (once); returns true when it's ready in PhotoCache
+------------------------------------------------------------------------
+function PhotoStudio.ensure(photo)
+	if type(photo) ~= "table" or type(photo.id) ~= "string" or type(photo.ppl) ~= "table" then return false end
+	if Cache:FindFirstChild(photo.id) then return true end
+	if building[photo.id] then
+		local t = os.clock()
+		while building[photo.id] and os.clock() - t < 30 do task.wait(0.1) end
+		return Cache:FindFirstChild(photo.id) ~= nil
+	end
+	building[photo.id] = true
+	local ok, err = pcall(function()
+		local f = Instance.new("Folder")
+		f.Name = photo.id
+		local n = math.min(#photo.ppl, Config.BOOTH_MAX_PEOPLE + Config.STUDIO_PHOTO_BUDDIES)
+		local width = math.max(n * SPACING, 5)
+		for _, era in ipairs({ "Then", "Now" }) do
+			local scene = Instance.new("Model")
+			scene.Name = era
+			backdrop(era, width).Parent = scene
+			for i = 1, n do
+				local person = photo.ppl[i]
+				local fig, rot = buildPerson(person, era)
+				if fig then
+					local x = (i - (n + 1) / 2) * SPACING
+					local hum = fig:FindFirstChildOfClass("Humanoid")
+					local root = fig:FindFirstChild("HumanoidRootPart")
+					local y = (hum and hum.HipHeight or 2) + root.Size.Y / 2
+					-- face the camera, turned a little toward the middle of the group
+					local cf = CFrame.new(x, y, 0) * CFrame.Angles(0, math.rad(180 - x * 4), 0)
+					solve(fig, cf, rot)
+					fig.Parent = scene
+				end
+			end
+			scene:SetAttribute("Width", width)
+			scene.Parent = f
+		end
+		f:SetAttribute("People", n)
+		-- keep the cache from growing forever
+		local list = Cache:GetChildren()
+		if #list >= CACHE_LIMIT then list[1]:Destroy() end
+		f.Parent = Cache
+	end)
+	building[photo.id] = nil
+	if not ok then warn("[PhotoStudio] Photo build failed:", err) end
+	return ok and Cache:FindFirstChild(photo.id) ~= nil
+end
+
+PhotoStudio._solve = solve   -- for testing poses
+
+return PhotoStudio

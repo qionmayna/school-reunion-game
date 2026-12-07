@@ -1,0 +1,85 @@
+--[[
+  LegendsConfig  (ModuleScript in ReplicatedStorage > Legends)
+  ---------------------------------------------------------------
+  All the settings for three features that work together:
+
+    1. MY LOCKER     - claim a locker in the Hallway of Legends. Your name goes on it,
+                       and you can pin photos inside it.
+    2. PHOTOBOOTH    - the "Then & Now" booth in the lobby. One click takes a
+                       two-part photo: THEN (school uniform, classroom) and
+                       NOW (alumni formal, reunion party).
+    3. LEGEND TITLES - titles shown above your head, earned by playing and saved.
+
+  Both the server and every player's screen read this list.
+  It is safe to change words, colors and goals here.
+]]
+
+local Config = {}
+
+-- How many photos a player can keep, and how many fit inside a locker
+Config.ALBUM_MAX = 24
+Config.LOCKER_SLOTS = 6
+Config.BOOTH_MAX_PEOPLE = 6
+Config.BOOTH_COUNTDOWN = 3
+Config.BOOTH_COOLDOWN = 6           -- seconds between photos in the booth
+Config.STUDIO_PHOTO_BUDDIES = 2     -- Studio testing only: extra pretend batchmates in photos
+Config.DATASTORE_NAME = "HallwayLegends_v1"
+
+-- Outfits players can pick in the booth (ids from UniformGallery > OutfitCatalog)
+Config.THEN_OUTFITS = { "BluePolo", "BlueBlouse", "MaroonPolo", "MaroonBlouse", "PERaglan", "PEStripe" }
+Config.NOW_OUTFITS = { "AlumniBarong", "AlumniFilipiniana" }
+
+-- Poses for photos. The numbers bend the arms (in degrees).
+--   Up   = raise the upper arm to the side (90 = straight out)
+--   Fwd  = raise the upper arm forward
+--   Bend = bend the elbow forward;  BendIn = bend the forearm in toward the body (minus = outward/up)
+--   HeadTilt / Lean = tilt the head / upper body;  LegOut = kick the left leg out to the side
+Config.POSES = {
+	{ Id = "Smile", Name = "Smile",  R = { Up = 6, Bend = 10 },  L = { Up = 6, Bend = 10 } },
+	{ Id = "Wave",  Name = "Wave",   R = { Up = 95, BendIn = -75 }, L = { Up = 6, Bend = 10 } },
+	{ Id = "Peace", Name = "Peace Sign", R = { Up = 20, Fwd = 50, Bend = 115 }, L = { Up = 6, Bend = 10 }, HeadTilt = -8 },
+	{ Id = "Cheer", Name = "Cheer",  R = { Up = 150 }, L = { Up = 150 } },
+	{ Id = "Hips",  Name = "Hands on Hips", R = { Up = 48, BendIn = 100 }, L = { Up = 48, BendIn = 100 } },
+	{ Id = "Silly", Name = "Silly!", R = { Up = 150, BendIn = -30 }, L = { Up = 70, Fwd = 20, BendIn = -40 }, HeadTilt = 18, Lean = 10, LegOut = 25 },
+}
+
+function Config.GetPose(id)
+	for _, p in ipairs(Config.POSES) do if p.Id == id then return p end end
+	return nil
+end
+
+-- Campus areas for the "Campus Explorer" title (boxes on the map, in studs)
+Config.AREAS = {
+	{ Id = "Lobby",      MinX = -31, MaxX = 31,  MinZ = 60,   MaxZ = 117 },
+	{ Id = "Hallway",    MinX = -10, MaxX = 10,  MinZ = -60,  MaxZ = 60 },
+	{ Id = "Cafeteria",  MinX = -70, MaxX = -10, MinZ = -40,  MaxZ = 40 },
+	{ Id = "Library",    MinX = 10,  MaxX = 60,  MinZ = 0,    MaxZ = 60 },
+	{ Id = "Classrooms", MinX = 10,  MaxX = 50,  MinZ = -60,  MaxZ = 0 },
+	{ Id = "Gardens",    MinX = -70, MaxX = 75,  MinZ = -90,  MaxZ = -60 },
+	{ Id = "Court",      MinX = -45, MaxX = 45,  MinZ = -150, MaxZ = -90 },
+}
+
+-- LEGEND TITLES, in the order they appear in the Titles list.
+--   Stat = a counter that goes up (Goal = how many needed)
+--   Set  = a collection of different things (Goal = how many different ones)
+Config.DEFAULT_TITLE = "Batchmate"
+Config.TITLES = {
+	{ Id = "Batchmate",       Name = "Batchmate",        Color = Color3.fromRGB(235, 235, 235), Desc = "Welcome back! Everyone starts as a Batchmate." },
+	{ Id = "MostFriendly",    Name = "Most Friendly",    Color = Color3.fromRGB(255, 150, 190), Desc = "Take booth photos with 5 different batchmates.", Set = "Friends", Goal = 5 },
+	{ Id = "ClassClown",      Name = "Class Clown",      Color = Color3.fromRGB(255, 200, 60),  Desc = "Strike the Silly! pose in 3 booth photos.", Stat = "SillyPhotos", Goal = 3 },
+	{ Id = "Photogenic",      Name = "Photogenic",       Color = Color3.fromRGB(150, 220, 255), Desc = "Take 5 photos in the Then & Now Photobooth.", Stat = "Photos", Goal = 5 },
+	{ Id = "LockerLegend",    Name = "Locker Legend",    Color = Color3.fromRGB(190, 140, 255), Desc = "Pin 4 photos inside your locker.", Stat = "MostPins", Goal = 4 },
+	{ Id = "PatinteroLegend", Name = "Patintero Legend", Color = Color3.fromRGB(255, 120, 80),  Desc = "Make 10 trips HOME in Patintero Dash.", Stat = "DashTrips", Goal = 10 },
+	{ Id = "LineGuardian",    Name = "Line Guardian",    Color = Color3.fromRGB(120, 170, 255), Desc = "Tag 5 runners while guarding in Patintero Dash.", Stat = "DashTags", Goal = 5 },
+	{ Id = "ChampionBatch",   Name = "Champion Batch",   Color = Color3.fromRGB(255, 215, 0),   Desc = "Win 3 Patintero Dash matches.", Stat = "DashWins", Goal = 3 },
+	{ Id = "FashionIcon",     Name = "Fashion Icon",     Color = Color3.fromRGB(255, 130, 220), Desc = "Wear 4 different uniforms from the Uniform Gallery.", Set = "Outfits", Goal = 4 },
+	{ Id = "CampusExplorer",  Name = "Campus Explorer",  Color = Color3.fromRGB(120, 230, 140), Desc = "Visit all 7 parts of the campus.", Set = "Areas", Goal = 7 },
+	{ Id = "ReunionRegular",  Name = "Reunion Regular",  Color = Color3.fromRGB(255, 180, 100), Desc = "Come to the reunion on 3 different days.", Set = "Days", Goal = 3 },
+}
+
+function Config.GetTitle(id)
+	for _, t in ipairs(Config.TITLES) do if t.Id == id then return t end end
+	return nil
+end
+
+return Config

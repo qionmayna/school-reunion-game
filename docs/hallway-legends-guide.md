@@ -1,0 +1,41 @@
+# Hallway Legends: lockers, Then & Now Photobooth, Legend Titles
+
+Added 2026-12-07 (place version 20).
+
+## How to play
+1. **Claim a locker.** Walk up to any purple locker in the hallway and hold **E** on "Claim Locker". Your name and title go on the door plate. One locker each; claiming another one moves you (photos come along). Your locker number is saved, so you get it back next visit if it's free.
+2. **Take a photo.** Go to the **Then & Now Photobooth** in the lobby (front-right corner). Step onto the stage and a panel appears: pick a THEN school uniform, a NOW alumni outfit and a pose, then press **Take Photo!** (or press E at the camera). Everyone on the stage is in the photo (up to 6).
+3. **Pin it.** Press "Pin to My Locker" on the finished photo, or open **My Locker** (left button) and click an empty spot. Your first pinned photo also shows as a small picture on the outside of your locker door. Others can "Peek Inside" your locker.
+4. **Earn titles.** Press **Titles** (left button) to see all titles, your progress, and to wear one. It floats above your head.
+
+## Why the photos aren't real screenshots
+Roblox games can't save screenshots. Each photo is saved as a small recipe (who was in it, their uniform, outfit and pose). When someone looks at it, the server rebuilds the people as frozen avatar figures in front of a chalkboard (THEN) or a reunion party wall (NOW), and the screen shows them in a little 3D picture frame (ViewportFrame).
+
+## Titles
+| Title | How to earn |
+|---|---|
+| Batchmate | Everyone starts with it |
+| Most Friendly | Booth photos with 5 different batchmates |
+| Class Clown | "Silly!" pose in 3 booth photos |
+| Photogenic | 5 booth photos |
+| Locker Legend | Pin 4 photos in your locker |
+| Patintero Legend | 10 trips HOME in Patintero Dash |
+| Line Guardian | Tag 5 runners as a Patintero guard |
+| Champion Batch | Win 3 Patintero matches |
+| Fashion Icon | Wear 4 different Uniform Gallery outfits |
+| Campus Explorer | Visit all 7 campus areas |
+| Reunion Regular | Visit on 3 different days |
+
+Words, colors and goals are in `ReplicatedStorage > Legends > LegendsConfig`.
+
+## Where things are
+- `ReplicatedStorage.Legends`: LegendsConfig, LegendsRequest (RemoteFunction), LegendsEvent (RemoteEvent), PhotoCache (built photo figures).
+- `ServerScriptService.LegendsServer` (+ child module `PhotoStudio`): saving, lockers, booth, titles. Other scripts report progress with `ServerStorage.LegendsAward:Fire(player, "DashTrips", 1)`.
+- `StarterPlayerScripts.LegendsClient`: all screens.
+- `ServerStorage.MapTools.LegendsBuilder`: built the locker plates (lockers have attribute `LockerNo` 1-61) and `Workspace.School.Lobby.Photobooth` + `GameplayMarkers.Photobooth.PhotoboothZone`. `undo()` removes them.
+
+## Saving
+Uses a DataStore named `HallwayLegends_v1`. In Studio it only saves when Game Settings > Security > "Enable Studio Access to API Services" is on; otherwise everything works but is forgotten when you stop.
+
+## Note
+The old Locker Hide & Seek (in ServerStorage.Backups) also put prompts on lockers. If it is ever brought back, its "Hide" prompt and the "Claim Locker" prompt would sit on the same lockers and need sorting out.

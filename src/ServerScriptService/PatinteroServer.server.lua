@@ -77,6 +77,12 @@ local function addPoints(e, n)
 	if value then value.Value = points[e.Player] end
 end
 
+-- tells LegendsServer about progress toward Legend Titles (if it's in the game)
+local function legend(e, stat)
+	local award = game:GetService("ServerStorage"):FindFirstChild("LegendsAward")
+	if award and e and e.Player then award:Fire(e.Player, stat, 1) end
+end
+
 local function inBox(part, pos)
 	local p = part.CFrame:PointToObjectSpace(pos)
 	local h = part.Size / 2
@@ -177,6 +183,7 @@ local function markOut(m, e, text, tagger)
 	setRole(e, "Out")
 	if tagger then
 		addPoints(tagger, Config.POINTS_TAG)
+		legend(tagger, "DashTags")
 		tellAll(tagger.Name .. " tagged " .. e.Name .. "!", "alert")
 	else
 		tellAll(e.Name .. " " .. text, "info")
@@ -340,6 +347,7 @@ local function runHalf(m, half, runTeam, guardTeam)
 							m.Score[runTeam] += 1
 							setScore(m.Score.Blue, m.Score.Gold)
 							addPoints(r, Config.POINTS_TRIP)
+							legend(r, "DashTrips")
 							tellAll(r.Name .. " made it HOME! +1 for " .. runTeam:upper(), "win")
 						end
 					end
@@ -433,7 +441,7 @@ local function runMatch(playerList)
 	local winner = (m.Score.Blue > m.Score.Gold) and "Blue" or (m.Score.Gold > m.Score.Blue) and "Gold" or nil
 	if winner then
 		tellAll(("%s WINS %d - %d!"):format(winner:upper(), m.Score[winner], m.Score[winner == "Blue" and "Gold" or "Blue"]), "win")
-		for _, e in ipairs(m.Teams[winner]) do addPoints(e, Config.POINTS_WIN) end
+		for _, e in ipairs(m.Teams[winner]) do addPoints(e, Config.POINTS_WIN) legend(e, "DashWins") end
 	else
 		tellAll(("It's a tie, %d - %d!"):format(m.Score.Blue, m.Score.Gold), "win")
 	end

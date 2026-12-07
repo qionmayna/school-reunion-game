@@ -178,6 +178,9 @@ RequestOutfit.OnServerInvoke = function(player, action, outfitId)
 			local done, msg = dress(player, outfit, look)
 			if done then
 				selected[player] = { Id = outfitId, Look = look ~= nil }
+				-- counts toward the "Fashion Icon" Legend Title
+				local award = game:GetService("ServerStorage"):FindFirstChild("LegendsAward")
+				if award then award:Fire(player, "Outfits", outfitId) end
 				if look then
 					local hairNote = (look.HairAccessoryId or 0) == 0 and " (You keep your own hair until this look's hair is added.)" or ""
 					return true, "Complete " .. outfit.Name .. " look on!" .. hairNote

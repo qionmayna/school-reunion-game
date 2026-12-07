@@ -1,0 +1,537 @@
+--[[
+  LegendsClient  (LocalScript in StarterPlayer > StarterPlayerScripts)
+  ---------------------------------------------------------------
+  Everything the player SEES for the Hallway Legends features:
+    - the two buttons on the left: TITLES and MY LOCKER
+    - the inside of a locker (6 photo spots) and the album to pick photos from
+    - the Photobooth panel (pick THEN uniform, NOW outfit, pose, Take Photo)
+    - countdown, camera flash and the finished photo
+    - the Legend Titles list (progress bars, Wear button)
+    - small pinned photos on the outside of claimed locker doors
+  The server (LegendsServer) checks and saves everything; this script only
+  draws things and sends button presses.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local folder = ReplicatedStorage:WaitForChild("Legends")
+local Config = require(folder:WaitForChild("LegendsConfig"))
+local Request = folder:WaitForChild("LegendsRequest")
+local Event = folder:WaitForChild("LegendsEvent")
+local PhotoCache = folder:WaitForChild("PhotoCache")
+local zone = workspace:WaitForChild("GameplayMarkers"):WaitForChild("Photobooth"):WaitForChild("PhotoboothZone")
+local lockersFolder = workspace:WaitForChild("School"):WaitForChild("Hallway"):WaitForChild("Lockers")
+
+local PURPLE = Color3.fromRGB(104, 82, 178)
+local DEEP = Color3.fromRGB(44, 30, 72)
+local GOLD = Color3.fromRGB(232, 188, 80)
+local CREAM = Color3.fromRGB(250, 246, 236)
+local MAROON = Color3.fromRGB(122, 28, 54)
+local WHITE = Color3.new(1, 1, 1)
+
+local OUTFIT_LABELS = {
+	BluePolo = "Blue Polo", BlueBlouse = "Blue Blouse", MaroonPolo = "Maroon Polo", MaroonBlouse = "Maroon Blouse",
+	PERaglan = "PE Raglan", PEStripe = "PE Stripe", AlumniBarong = "Barong", AlumniFilipiniana = "Filipiniana",
+}
+
+local state = nil   -- my titles/progress/choices from the server
+
+------------------------------------------------------------------------
+-- UI helpers
+------------------------------------------------------------------------
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props or {}) do o[k] = v end
+	if parent then o.Parent = parent end
+	return o
+end
+local function corner(o, r) make("UICorner", { CornerRadius = UDim.new(0, r or 10) }, o) return o end
+local function stroke(o, c, t) make("UIStroke", { Color = c or GOLD, Thickness = t or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o) return o end
+local function text(parent, str, props)
+	local t = make("TextLabel", { BackgroundTransparency = 1, Text = str, TextScaled = true, Font = Enum.Font.GothamBold,
+		TextColor3 = WHITE, Size = UDim2.fromScale(1, 1) }, parent)
+	for k, v in pairs(props or {}) do t[k] = v end
+	return t
+end
+local function button(parent, str, props, onClick)
+	local b = make("TextButton", { Text = str, TextScaled = true, Font = Enum.Font.GothamBold, TextColor3 = WHITE,
+		BackgroundColor3 = PURPLE, AutoButtonColor = true }, parent)
+	for k, v in pairs(props or {}) do b[k] = v end
+	corner(b, 8)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, b)
+	if onClick then b.Activated:Connect(onClick) end
+	return b
+end
+
+local gui = make("ScreenGui", { Name = "LegendsGui", ResetOnSpawn = false, DisplayOrder = 5, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	IgnoreGuiInset = true }, player:WaitForChild("PlayerGui"))
+local uiScale = make("UIScale", {}, gui)
+local function rescale()
+	local cam = workspace.CurrentCamera
+	local v = cam and cam.ViewportSize or Vector2.new(1280, 760)
+	uiScale.Scale = math.clamp(math.min(v.X / 1280, v.Y / 760), 0.5, 1.25)
+end
+rescale()
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+
+-- one popup at a time sits in this layer
+local modal = make("Frame", { Name = "Modal", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+	BackgroundTransparency = 0.45, Visible = false, ZIndex = 20 }, gui)
+local function closeModal()
+	modal.Visible = false
+	for _, c in ipairs(modal:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+end
+local function openModal(w, h, title, titleColor)
+	closeModal()
+	modal.Visible = true
+	local panel = make("Frame", { Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = DEEP, ZIndex = 21 }, modal)
+	corner(panel, 14)
+	stroke(panel, GOLD, 3)
+	text(panel, title, { Size = UDim2.new(1, -120, 0, 34), Position = UDim2.fromOffset(18, 12), TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = titleColor or GOLD, ZIndex = 22 })
+	button(panel, "Close", { Size = UDim2.fromOffset(90, 34), Position = UDim2.new(1, -104, 0, 12), BackgroundColor3 = MAROON, ZIndex = 22 }, closeModal)
+	return panel
+end
+
+-- little messages near the bottom of the screen
+local toastHolder = make("Frame", { Size = UDim2.fromOffset(620, 200), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14),
+	BackgroundTransparency = 1, ZIndex = 40 }, gui)
+make("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, toastHolder)
+local toastCount = 0
+local KIND_COLORS = { info = DEEP, good = Color3.fromRGB(40, 120, 70), alert = MAROON, title = Color3.fromRGB(150, 100, 20) }
+local function toast(msg, kind, seconds)
+	toastCount += 1
+	local t = make("TextLabel", { Size = UDim2.fromOffset(600, kind == "title" and 54 or 40), BackgroundColor3 = KIND_COLORS[kind] or DEEP,
+		BackgroundTransparency = 0.1, Text = msg, TextScaled = true, Font = Enum.Font.GothamBold, TextColor3 = WHITE,
+		LayoutOrder = toastCount, ZIndex = 41 }, toastHolder)
+	corner(t, 10)
+	stroke(t, GOLD, kind == "title" and 3 or 1.5)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, t)
+	task.delay(seconds or 4, function()
+		TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+		task.wait(0.45)
+		t:Destroy()
+	end)
+end
+
+local function ask(action, ...)
+	local ok, a, b = pcall(function(...) return Request:InvokeServer(action, ...) end, ...)
+	if not ok then return false end
+	return a, b
+end
+
+------------------------------------------------------------------------
+-- Photos: a polaroid with a THEN picture and a NOW picture side by side
+------------------------------------------------------------------------
+local function fillViewport(vp, scene, aspect)
+	local world = make("WorldModel", {}, vp)
+	scene:Clone().Parent = world
+	local cam = make("Camera", { FieldOfView = 30 }, vp)
+	vp.CurrentCamera = cam
+	local width = scene:GetAttribute("Width") or 6
+	local half = math.max(4.1, (width / 2 + 0.9) / aspect)
+	local dist = half / math.tan(math.rad(cam.FieldOfView / 2))
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 3.9, dist), Vector3.new(0, 3.5, 0))
+end
+
+local function shortDate(t)
+	local ok, s = pcall(function() return os.date("%b %d, %Y", t) end)
+	return ok and s or ""
+end
+
+local function namesOf(photo)
+	local names = {}
+	for _, p in ipairs(photo.ppl or {}) do table.insert(names, p.n) end
+	return table.concat(names, ", ")
+end
+
+-- returns a Frame w pixels wide (height is worked out from it)
+local function photoCard(parent, photo, w, z)
+	z = z or 23
+	local pad = math.floor(w * 0.035)
+	local vw = math.floor((w - pad * 3) / 2)
+	local vh = math.floor(vw * 1.1)
+	local capH = math.max(18, math.floor(w * 0.085))
+	local h = pad + vh + capH * 2 + pad
+	local card = make("Frame", { Size = UDim2.fromOffset(w, h), BackgroundColor3 = CREAM, ZIndex = z }, parent)
+	corner(card, 4)
+	local vps = {}
+	for i, era in ipairs({ "Then", "Now" }) do
+		local vp = make("ViewportFrame", { Size = UDim2.fromOffset(vw, vh), Position = UDim2.fromOffset(pad + (i - 1) * (vw + pad), pad),
+			BackgroundColor3 = era == "Then" and Color3.fromRGB(38, 70, 52) or MAROON, Ambient = Color3.fromRGB(160, 155, 150),
+			LightColor = Color3.fromRGB(255, 250, 240), LightDirection = Vector3.new(-0.4, -1, -0.8), ZIndex = z + 1 }, card)
+		vps[era] = vp
+		local tag = make("Frame", { Size = UDim2.fromOffset(math.floor(vw * 0.34), math.floor(capH * 0.9)), Position = UDim2.fromOffset(4, 4),
+			BackgroundColor3 = era == "Then" and Color3.fromRGB(240, 240, 228) or GOLD, ZIndex = z + 2 }, vp)
+		corner(tag, 4)
+		text(tag, era:upper(), { TextColor3 = era == "Then" and Color3.fromRGB(38, 70, 52) or MAROON, ZIndex = z + 3,
+			Font = Enum.Font.GothamBlack, Size = UDim2.fromScale(0.86, 0.8), Position = UDim2.fromScale(0.07, 0.1) })
+	end
+	local loading = text(card, "Developing photo...", { Size = UDim2.fromOffset(w - pad * 2, capH), Position = UDim2.fromOffset(pad, pad + vh / 2 - capH / 2),
+		TextColor3 = WHITE, ZIndex = z + 4, TextStrokeTransparency = 0.4 })
+	text(card, namesOf(photo), { Size = UDim2.fromOffset(w - pad * 2, capH), Position = UDim2.fromOffset(pad, pad + vh + capH * 0.15),
+		TextColor3 = DEEP, Font = Enum.Font.PermanentMarker, ZIndex = z + 1, TextTruncate = Enum.TextTruncate.AtEnd })
+	text(card, "Then & Now  •  " .. shortDate(photo.t), { Size = UDim2.fromOffset(w - pad * 2, math.floor(capH * 0.75)),
+		Position = UDim2.fromOffset(pad, pad + vh + capH * 1.15), TextColor3 = Color3.fromRGB(120, 100, 110), Font = Enum.Font.Gotham, ZIndex = z + 1 })
+	task.spawn(function()
+		local f = PhotoCache:FindFirstChild(photo.id)
+		if not f then
+			ask("EnsurePhoto", photo.id)
+			f = PhotoCache:WaitForChild(photo.id, 20)
+		end
+		if not card.Parent then return end
+		if not f then loading.Text = "Photo couldn't develop" return end
+		local thenScene, nowScene = f:WaitForChild("Then", 10), f:WaitForChild("Now", 10)
+		if thenScene then fillViewport(vps.Then, thenScene, vw / vh) end
+		if nowScene then fillViewport(vps.Now, nowScene, vw / vh) end
+		loading:Destroy()
+	end)
+	return card, h
+end
+
+------------------------------------------------------------------------
+-- Album picker and locker
+------------------------------------------------------------------------
+local showLocker   -- defined below
+
+local function showAlbum(slot)
+	local album = ask("Album") or {}
+	local panel = openModal(800, 560, "Pick a photo for spot " .. slot)
+	if #album == 0 then
+		text(panel, "Your album is empty.\nTake a photo at the Then & Now Photobooth in the lobby!", { Size = UDim2.new(1, -60, 0, 90),
+			Position = UDim2.fromOffset(30, 200), Font = Enum.Font.GothamMedium, ZIndex = 22 })
+		return
+	end
+	local scroll = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -70), Position = UDim2.fromOffset(18, 58), BackgroundTransparency = 1,
+		ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 22 }, panel)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(240, 200), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+	for i = #album, 1, -1 do   -- newest first
+		local photo = album[i]
+		local holder = make("TextButton", { Text = "", BackgroundTransparency = 1, LayoutOrder = #album - i, ZIndex = 22 }, scroll)
+		photoCard(holder, photo, 240, 23)
+		holder.Activated:Connect(function()
+			local ok, view = ask("Pin", slot, photo.id)
+			if ok and view then
+				toast("Pinned in your locker!", "good", 2.5)
+				showLocker(view)
+			else
+				toast(view or "Couldn't pin that photo.", "alert")
+			end
+		end)
+	end
+end
+
+local function bigPhoto(photo)
+	local panel = openModal(720, 520, "Then & Now")
+	local card = photoCard(panel, photo, 660, 23)
+	card.Position = UDim2.fromOffset(30, 60)
+end
+
+showLocker = function(view)
+	if not view then return end
+	local titleInfo = Config.GetTitle(view.title)
+	local heading = view.mine and ("My Locker  •  No. " .. view.no) or (view.ownerName .. "'s Locker  •  No. " .. view.no)
+	local panel = openModal(820, 590, heading)
+	panel.BackgroundColor3 = Color3.fromRGB(78, 62, 140)
+	-- the inside of the locker: a darker back wall with a shelf
+	local inside = make("Frame", { Size = UDim2.new(1, -40, 1, -110), Position = UDim2.fromOffset(20, 58), BackgroundColor3 = Color3.fromRGB(58, 46, 98), ZIndex = 22 }, panel)
+	corner(inside, 6)
+	stroke(inside, Color3.fromRGB(40, 30, 70), 4)
+	make("Frame", { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.new(0, 0, 0.5, -5), BackgroundColor3 = Color3.fromRGB(120, 105, 170), ZIndex = 22, BorderSizePixel = 0 }, inside)
+	if titleInfo then
+		text(panel, "★ " .. titleInfo.Name .. " ★", { Size = UDim2.new(1, -40, 0, 28), Position = UDim2.new(0, 20, 1, -44), TextColor3 = titleInfo.Color, ZIndex = 22 })
+	end
+	local cols, gap = 3, 14
+	local cw = 236
+	for slot = 1, Config.LOCKER_SLOTS do
+		local col, row = (slot - 1) % cols, math.floor((slot - 1) / cols)
+		local x, y = 22 + col * (cw + gap), 14 + row * 212
+		local photo = view.slots[slot]
+		if photo then
+			local holder = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(cw, 196), Position = UDim2.fromOffset(x, y),
+				Rotation = (slot % 2 == 0) and 2 or -2, ZIndex = 22 }, inside)
+			photoCard(holder, photo, cw, 23)
+			-- a strip of tape
+			make("Frame", { Size = UDim2.fromOffset(60, 14), Position = UDim2.new(0.5, -30, 0, -6), BackgroundColor3 = Color3.fromRGB(250, 240, 180),
+				BackgroundTransparency = 0.2, ZIndex = 28 }, holder)
+			holder.Activated:Connect(function()
+				if view.mine then showAlbum(slot) else bigPhoto(photo) end
+			end)
+			if view.mine then
+				button(holder, "Unpin", { Size = UDim2.fromOffset(64, 24), Position = UDim2.new(1, -66, 0, 4), BackgroundColor3 = MAROON, ZIndex = 29 }, function()
+					local ok, newView = ask("Unpin", slot)
+					if ok then showLocker(newView) end
+				end)
+			end
+		else
+			local empty = make("TextButton", { Size = UDim2.fromOffset(cw, 186), Position = UDim2.fromOffset(x, y + 5), BackgroundColor3 = Color3.fromRGB(70, 56, 116),
+				Text = view.mine and "+  Pin a photo" or "(empty)", TextScaled = false, TextSize = 20, Font = Enum.Font.GothamBold,
+				TextColor3 = Color3.fromRGB(200, 190, 235), AutoButtonColor = view.mine, ZIndex = 23 }, inside)
+			corner(empty, 6)
+			stroke(empty, Color3.fromRGB(150, 135, 210), 2)
+			if view.mine then empty.Activated:Connect(function() showAlbum(slot) end) end
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Legend Titles list
+------------------------------------------------------------------------
+local function showTitles()
+	state = ask("GetState") or state
+	if not state then toast("Still loading... try again in a second.", "info") return end
+	local panel = openModal(760, 580, "Legend Titles")
+	local scroll = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -72), Position = UDim2.fromOffset(18, 58), BackgroundTransparency = 1,
+		ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 22 }, panel)
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+	for i, t in ipairs(Config.TITLES) do
+		local earned = state.earned[t.Id] == true
+		local row = make("Frame", { Size = UDim2.new(1, -14, 0, 74), BackgroundColor3 = earned and Color3.fromRGB(66, 50, 108) or Color3.fromRGB(50, 40, 78),
+			LayoutOrder = i, ZIndex = 22 }, scroll)
+		corner(row, 10)
+		if state.title == t.Id then stroke(row, GOLD, 2) end
+		text(row, (earned and "★ " or "🔒 ") .. t.Name, { Size = UDim2.new(0.6, 0, 0, 28), Position = UDim2.fromOffset(14, 6), TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = earned and t.Color or Color3.fromRGB(170, 160, 190), ZIndex = 23 })
+		text(row, t.Desc, { Size = UDim2.new(0.68, 0, 0, 18), Position = UDim2.fromOffset(14, 34), TextXAlignment = Enum.TextXAlignment.Left,
+			Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(225, 220, 240), ZIndex = 23 })
+		if t.Goal then
+			local have = math.min(state.progress[t.Id] or 0, t.Goal)
+			local bar = make("Frame", { Size = UDim2.new(0.5, 0, 0, 8), Position = UDim2.fromOffset(14, 58), BackgroundColor3 = Color3.fromRGB(30, 22, 50), ZIndex = 23 }, row)
+			corner(bar, 4)
+			local fill = make("Frame", { Size = UDim2.fromScale(have / t.Goal, 1), BackgroundColor3 = t.Color, ZIndex = 24 }, bar)
+			corner(fill, 4)
+			text(row, have .. " / " .. t.Goal, { Size = UDim2.fromOffset(80, 14), Position = UDim2.new(0.5, 22, 0, 55), TextXAlignment = Enum.TextXAlignment.Left,
+				Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(200, 195, 220), ZIndex = 23 })
+		end
+		if earned then
+			local wearing = state.title == t.Id
+			button(row, wearing and "Wearing" or "Wear", { Size = UDim2.fromOffset(120, 38), Position = UDim2.new(1, -134, 0.5, -19),
+				BackgroundColor3 = wearing and Color3.fromRGB(150, 110, 30) or PURPLE, ZIndex = 23 }, function()
+				if wearing then return end
+				local ok, newState = ask("EquipTitle", t.Id)
+				if ok then
+					state = newState or state
+					toast("You are now: " .. t.Name, "good", 2.5)
+					showTitles()
+				end
+			end)
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Left-side buttons
+------------------------------------------------------------------------
+local hud = make("Frame", { Size = UDim2.fromOffset(150, 104), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
+	BackgroundTransparency = 1 }, gui)
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, hud)
+local titlesBtn = button(hud, "★ Titles", { Size = UDim2.fromOffset(150, 46), BackgroundColor3 = Color3.fromRGB(150, 105, 25), LayoutOrder = 1 }, showTitles)
+stroke(titlesBtn, GOLD, 2)
+local lockerBtn = button(hud, "My Locker", { Size = UDim2.fromOffset(150, 46), LayoutOrder = 2 }, function()
+	local view = ask("MyLocker")
+	if view then showLocker(view)
+	else toast("Go to the Hallway and press \"Claim Locker\" on any free locker!", "info", 5) end
+end)
+stroke(lockerBtn, GOLD, 2)
+
+------------------------------------------------------------------------
+-- Photobooth panel (shows while you stand on the booth stage)
+------------------------------------------------------------------------
+local boothPanel = make("Frame", { Size = UDim2.fromOffset(330, 470), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0),
+	BackgroundColor3 = DEEP, BackgroundTransparency = 0.05, Visible = false, ZIndex = 10 }, gui)
+corner(boothPanel, 14)
+stroke(boothPanel, GOLD, 3)
+text(boothPanel, "Then & Now Photobooth", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 10), TextColor3 = GOLD, ZIndex = 11 })
+local choiceButtons = { th = {}, nw = {}, pose = {} }
+local current = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile" }
+
+local function paintChoices()
+	for kind, list in pairs(choiceButtons) do
+		for id, b in pairs(list) do
+			local on = current[kind] == id
+			b.BackgroundColor3 = on and GOLD or PURPLE
+			b.TextColor3 = on and DEEP or WHITE
+		end
+	end
+end
+
+local y = 46
+local function section(title, kind, ids, labelOf, perRow)
+	text(boothPanel, title, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, y), TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(220, 210, 240), ZIndex = 11 })
+	y += 22
+	local bw = math.floor((306 - (perRow - 1) * 6) / perRow)
+	for i, id in ipairs(ids) do
+		local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
+		local b = button(boothPanel, labelOf(id), { Size = UDim2.fromOffset(bw, 30), Position = UDim2.fromOffset(12 + col * (bw + 6), y + row * 36), ZIndex = 11 }, function()
+			current[kind] = id
+			paintChoices()
+			ask("BoothChoice", kind, id)
+		end)
+		choiceButtons[kind][id] = b
+	end
+	y += math.ceil(#ids / perRow) * 36 + 8
+end
+section("THEN: your school uniform", "th", Config.THEN_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
+section("NOW: your alumni outfit", "nw", Config.NOW_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
+local poseIds = {}
+for _, p in ipairs(Config.POSES) do table.insert(poseIds, p.Id) end
+section("Your pose", "pose", poseIds, function(id) return Config.GetPose(id).Name end, 3)
+local shootBtn = button(boothPanel, "Take Photo!", { Size = UDim2.fromOffset(306, 48), Position = UDim2.fromOffset(12, y + 4),
+	BackgroundColor3 = MAROON, ZIndex = 11 }, function()
+	local ok, msg = ask("TakePhoto")
+	if not ok and msg then toast(msg, "alert") end
+end)
+stroke(shootBtn, GOLD, 2)
+boothPanel.Size = UDim2.fromOffset(330, y + 66)
+paintChoices()
+
+local function inZone()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+	local p = zone.CFrame:PointToObjectSpace(root.Position)
+	local h = zone.Size / 2
+	return math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z
+end
+
+task.spawn(function()
+	while true do
+		local show = inZone()
+		if show ~= boothPanel.Visible then
+			boothPanel.Visible = show
+			if show and state and state.choice then
+				for k, v in pairs(state.choice) do current[k] = v end
+				paintChoices()
+			end
+		end
+		task.wait(0.25)
+	end
+end)
+
+-- countdown and flash
+local countLabel = text(gui, "", { Size = UDim2.fromOffset(420, 320), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
+	Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextStrokeTransparency = 0.2, Visible = false, ZIndex = 30 })
+local flashFrame = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 35 }, gui)
+
+local function showResult(photo)
+	local panel = openModal(720, 600, "Snap! Your Then & Now photo")
+	local card = photoCard(panel, photo, 660, 23)
+	card.Position = UDim2.fromOffset(30, 58)
+	local hasLocker = player:GetAttribute("LockerNo") ~= nil
+	local pinBtn = button(panel, hasLocker and "Pin to My Locker" or "Claim a hallway locker to pin it", { Size = UDim2.fromOffset(360, 44),
+		Position = UDim2.new(0.5, -180, 1, -58), BackgroundColor3 = hasLocker and Color3.fromRGB(40, 120, 70) or Color3.fromRGB(80, 70, 100),
+		ZIndex = 22, AutoButtonColor = hasLocker }, function()
+		if not hasLocker then return end
+		local view = ask("MyLocker")
+		if not view then return end
+		local free
+		for i = 1, Config.LOCKER_SLOTS do if not view.slots[i] then free = i break end end
+		if not free then
+			toast("Your locker is full. Pick a spot to swap.", "info")
+			showLocker(view)
+			return
+		end
+		local ok, newView = ask("Pin", free, photo.id)
+		if ok then
+			toast("Pinned in your locker!", "good", 2.5)
+			showLocker(newView)
+		else
+			toast(newView or "Couldn't pin it.", "alert")
+		end
+	end)
+	stroke(pinBtn, GOLD, 2)
+end
+
+------------------------------------------------------------------------
+-- Small photos on the outside of locker doors, and my own prompt text
+------------------------------------------------------------------------
+local doorGuis = {}
+local function refreshDoor(locker)
+	if doorGuis[locker] then doorGuis[locker]:Destroy() doorGuis[locker] = nil end
+	local id = locker:GetAttribute("DoorPhoto")
+	local framePart = locker:FindFirstChild("DoorPhotoFrame")
+	if not (id and framePart) then return end
+	local sg = make("SurfaceGui", { Name = "DoorPhoto", Adornee = framePart, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+		PixelsPerStud = 80, LightInfluence = 0.5, MaxDistance = 45, ResetOnSpawn = false }, player.PlayerGui)
+	doorGuis[locker] = sg
+	local vp = make("ViewportFrame", { Size = UDim2.new(1, -8, 1, -14), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(38, 70, 52),
+		Ambient = Color3.fromRGB(160, 155, 150), LightDirection = Vector3.new(-0.4, -1, -0.8) }, sg)
+	task.spawn(function()
+		local f = PhotoCache:FindFirstChild(id)
+		if not f then
+			ask("EnsurePhoto", id)
+			f = PhotoCache:WaitForChild(id, 20)
+		end
+		local scene = f and f:FindFirstChild("Then")
+		if scene and sg.Parent then fillViewport(vp, scene, 1.5 / 1.05) end
+	end)
+end
+
+local function fixMyPrompt(locker)
+	local body = locker:FindFirstChild("LockerBody")
+	local prompt = body and body:FindFirstChild("LockerPrompt")
+	if prompt and locker:GetAttribute("OwnerId") == player.UserId and prompt.ActionText ~= "Open My Locker" then
+		prompt.ActionText = "Open My Locker"
+		prompt.ObjectText = "Locker No. " .. tostring(locker:GetAttribute("LockerNo"))
+	end
+end
+
+local function watchLocker(locker)
+	locker:GetAttributeChangedSignal("DoorPhoto"):Connect(function() refreshDoor(locker) end)
+	locker.ChildAdded:Connect(function(c) if c.Name == "DoorPhotoFrame" then refreshDoor(locker) end end)
+	locker.ChildRemoved:Connect(function(c) if c.Name == "DoorPhotoFrame" then refreshDoor(locker) end end)
+	locker:GetAttributeChangedSignal("OwnerId"):Connect(function() task.defer(fixMyPrompt, locker) end)
+	local function hookPrompt(prompt)
+		prompt:GetPropertyChangedSignal("ActionText"):Connect(function() task.defer(fixMyPrompt, locker) end)
+		fixMyPrompt(locker)
+	end
+	local body = locker:WaitForChild("LockerBody", 10)
+	if body then
+		local prompt = body:FindFirstChild("LockerPrompt")
+		if prompt then hookPrompt(prompt) end
+		body.ChildAdded:Connect(function(c) if c.Name == "LockerPrompt" then hookPrompt(c) end end)
+	end
+	refreshDoor(locker)
+end
+for _, l in ipairs(lockersFolder:GetChildren()) do task.spawn(watchLocker, l) end
+
+------------------------------------------------------------------------
+-- Messages from the server
+------------------------------------------------------------------------
+Event.OnClientEvent:Connect(function(kind, a, b)
+	if kind == "Notice" then
+		toast(a, b)
+	elseif kind == "State" then
+		state = a
+	elseif kind == "ShowLocker" then
+		showLocker(a)
+	elseif kind == "BoothCountdown" then
+		countLabel.Visible = true
+		countLabel.Text = tostring(a)
+		countLabel.TextTransparency = 0
+		TweenService:Create(countLabel, TweenInfo.new(0.9), { TextTransparency = 0.6 }):Play()
+		if a == 1 then
+			task.delay(1, function()
+				countLabel.Visible = false
+				flashFrame.BackgroundTransparency = 0
+				TweenService:Create(flashFrame, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
+			end)
+		end
+	elseif kind == "PhotoTaken" then
+		task.wait(0.6)
+		showResult(a)
+	elseif kind == "TitleEarned" then
+		local t = Config.GetTitle(a)
+		if t then toast("NEW LEGEND TITLE: " .. t.Name .. "!  Press Titles to wear it.", "title", 6) end
+		state = ask("GetState") or state
+	end
+end)
+
+task.spawn(function()
+	state = ask("GetState") or state
+end)
