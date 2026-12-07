@@ -150,6 +150,21 @@ local function namesOf(photo)
 	return table.concat(names, ", ")
 end
 
+-- "Batch 2010", or "Batch 2008 & 2010" when batchmates from different years are in it
+local function batchOf(photo)
+	local seen, years = {}, {}
+	for _, p in ipairs(photo.ppl or {}) do
+		if type(p.yr) == "number" and not seen[p.yr] then
+			seen[p.yr] = true
+			table.insert(years, p.yr)
+		end
+	end
+	if #years == 0 then return nil end
+	table.sort(years)
+	if #years > 3 then return "Batches " .. years[1] .. " - " .. years[#years] end
+	return "Batch " .. table.concat(years, " & ")
+end
+
 -- returns a Frame w pixels wide (height is worked out from it)
 local function photoCard(parent, photo, w, z)
 	z = z or 23
@@ -176,7 +191,16 @@ local function photoCard(parent, photo, w, z)
 		TextColor3 = WHITE, ZIndex = z + 4, TextStrokeTransparency = 0.4 })
 	text(card, namesOf(photo), { Size = UDim2.fromOffset(w - pad * 2, capH), Position = UDim2.fromOffset(pad, pad + vh + capH * 0.15),
 		TextColor3 = DEEP, Font = Enum.Font.PermanentMarker, ZIndex = z + 1, TextTruncate = Enum.TextTruncate.AtEnd })
-	text(card, "Then & Now  •  " .. shortDate(photo.t), { Size = UDim2.fromOffset(w - pad * 2, math.floor(capH * 0.75)),
+	local batch = batchOf(photo)
+	if batch then
+		-- gold ribbon with the batch year across the top of the NOW picture
+		local rib = make("Frame", { Size = UDim2.fromOffset(math.floor(vw * 0.56), math.floor(capH * 0.95)), AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -4, 0, 4), BackgroundColor3 = GOLD, ZIndex = z + 2 }, vps.Now)
+		corner(rib, 4)
+		text(rib, batch:upper(), { TextColor3 = MAROON, ZIndex = z + 3, Font = Enum.Font.GothamBlack,
+			Size = UDim2.fromScale(0.9, 0.78), Position = UDim2.fromScale(0.05, 0.11) })
+	end
+	text(card, (batch and (batch .. "  •  ") or "") .. "Then & Now  •  " .. shortDate(photo.t), { Size = UDim2.fromOffset(w - pad * 2, math.floor(capH * 0.75)),
 		Position = UDim2.fromOffset(pad, pad + vh + capH * 1.15), TextColor3 = Color3.fromRGB(120, 100, 110), Font = Enum.Font.Gotham, ZIndex = z + 1 })
 	task.spawn(function()
 		local f = PhotoCache:FindFirstChild(photo.id)
@@ -197,7 +221,7 @@ end
 ------------------------------------------------------------------------
 -- Album picker and locker
 ------------------------------------------------------------------------
-local showLocker   -- defined below
+local showLocker, showMyAlbum, refreshAlbumNote   -- defined below
 
 local function showAlbum(slot)
 	local album = ask("Album") or {}
@@ -226,10 +250,14 @@ local function showAlbum(slot)
 	end
 end
 
-local function bigPhoto(photo)
-	local panel = openModal(720, 520, "Then & Now")
+local function bigPhoto(photo, fromAlbum)
+	local panel = openModal(720, fromAlbum and 580 or 520, "Then & Now")
 	local card = photoCard(panel, photo, 660, 23)
 	card.Position = UDim2.fromOffset(30, 60)
+	if fromAlbum then
+		button(panel, "◀  Back to My Album", { Size = UDim2.fromOffset(260, 40), Position = UDim2.new(0.5, -130, 1, -54), BackgroundColor3 = PURPLE, ZIndex = 22 },
+			function() showMyAlbum() end)
+	end
 end
 
 showLocker = function(view)
@@ -245,6 +273,11 @@ showLocker = function(view)
 	make("Frame", { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.new(0, 0, 0.5, -5), BackgroundColor3 = Color3.fromRGB(120, 105, 170), ZIndex = 22, BorderSizePixel = 0 }, inside)
 	if titleInfo then
 		text(panel, "★ " .. titleInfo.Name .. " ★", { Size = UDim2.new(1, -40, 0, 28), Position = UDim2.new(0, 20, 1, -44), TextColor3 = titleInfo.Color, ZIndex = 22 })
+	end
+	if view.mine then
+		local ab = button(panel, "📒 My Album", { Size = UDim2.fromOffset(150, 34), Position = UDim2.new(1, -264, 0, 12), BackgroundColor3 = PURPLE, ZIndex = 22 },
+			function() showMyAlbum() end)
+		stroke(ab, GOLD, 1.5)
 	end
 	local cols, gap = 3, 14
 	local cw = 236
@@ -276,6 +309,64 @@ showLocker = function(view)
 			stroke(empty, Color3.fromRGB(150, 135, 210), 2)
 			if view.mine then empty.Activated:Connect(function() showAlbum(slot) end) end
 		end
+	end
+end
+
+------------------------------------------------------------------------
+-- My Album: every photo you've taken. They stay until you delete them.
+------------------------------------------------------------------------
+local function confirmDelete(panel, onYes)
+	local shade = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.35, ZIndex = 60 }, panel)
+	corner(shade, 14)
+	local box = make("Frame", { Size = UDim2.fromOffset(380, 170), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = DEEP, ZIndex = 61 }, shade)
+	corner(box, 12)
+	stroke(box, GOLD, 2)
+	text(box, "Delete this photo?", { Size = UDim2.new(1, -30, 0, 30), Position = UDim2.fromOffset(15, 18), TextColor3 = GOLD, Font = Enum.Font.GothamBlack, ZIndex = 62 })
+	text(box, "It will be gone from your album and locker for good.", { Size = UDim2.new(1, -30, 0, 18), Position = UDim2.fromOffset(15, 56),
+		Font = Enum.Font.Gotham, TextColor3 = CREAM, ZIndex = 62 })
+	button(box, "Keep it", { Size = UDim2.fromOffset(160, 42), Position = UDim2.fromOffset(20, 108), BackgroundColor3 = PURPLE, ZIndex = 62 }, function()
+		shade:Destroy()
+	end)
+	button(box, "🗑  Delete", { Size = UDim2.fromOffset(160, 42), Position = UDim2.new(1, -180, 0, 108), BackgroundColor3 = MAROON, ZIndex = 62 }, function()
+		shade:Destroy()
+		onYes()
+	end)
+end
+
+showMyAlbum = function()
+	local album = ask("Album") or {}
+	local max = (state and state.albumMax) or Config.ALBUM_MAX
+	local panel = openModal(840, 600, string.format("📒  My Album  •  %d / %d photos", #album, max))
+	text(panel, "Your photos stay here until you delete them. Click a photo to see it bigger.", { Size = UDim2.new(1, -40, 0, 16),
+		Position = UDim2.fromOffset(20, 50), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(214, 200, 225), ZIndex = 22 })
+	if #album == 0 then
+		text(panel, "Your album is empty.\nTake a photo at the Then & Now Photobooth in the lobby!", { Size = UDim2.new(1, -60, 0, 90),
+			Position = UDim2.fromOffset(30, 220), Font = Enum.Font.GothamMedium, ZIndex = 22 })
+		return
+	end
+	local scroll = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -88), Position = UDim2.fromOffset(18, 76), BackgroundTransparency = 1,
+		ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 22 }, panel)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(250, 236), CellPadding = UDim2.fromOffset(14, 14), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+	for i = #album, 1, -1 do   -- newest first
+		local photo = album[i]
+		local cell = make("Frame", { BackgroundTransparency = 1, LayoutOrder = #album - i, ZIndex = 22 }, scroll)
+		local holder = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(250, 196), ZIndex = 22 }, cell)
+		photoCard(holder, photo, 250, 23)
+		holder.Activated:Connect(function() bigPhoto(photo, true) end)
+		button(cell, "🗑  Delete", { Size = UDim2.fromOffset(120, 30), Position = UDim2.new(1, -120, 1, -32), BackgroundColor3 = MAROON, ZIndex = 23 }, function()
+			confirmDelete(panel, function()
+				local ok, count = ask("DeletePhoto", photo.id)
+				if ok then
+					if state then state.albumCount = count refreshAlbumNote() end
+					toast("Photo deleted.", "info", 2.5)
+					showMyAlbum()
+				else
+					toast(count or "Couldn't delete that photo.", "alert")
+				end
+			end)
+		end)
 	end
 end
 
@@ -327,7 +418,7 @@ end
 ------------------------------------------------------------------------
 -- Left-side buttons
 ------------------------------------------------------------------------
-local hud = make("Frame", { Size = UDim2.fromOffset(150, 104), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
+local hud = make("Frame", { Size = UDim2.fromOffset(150, 158), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
 	BackgroundTransparency = 1 }, gui)
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, hud)
 local titlesBtn = button(hud, "★ Titles", { Size = UDim2.fromOffset(150, 46), BackgroundColor3 = Color3.fromRGB(150, 105, 25), LayoutOrder = 1 }, showTitles)
@@ -338,58 +429,173 @@ local lockerBtn = button(hud, "My Locker", { Size = UDim2.fromOffset(150, 46), L
 	else toast("Go to the Hallway and press \"Claim Locker\" on any free locker!", "info", 5) end
 end)
 stroke(lockerBtn, GOLD, 2)
+local albumBtn = button(hud, "My Album", { Size = UDim2.fromOffset(150, 46), LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(122, 28, 54) }, function()
+	showMyAlbum()
+end)
+stroke(albumBtn, GOLD, 2)
 
 ------------------------------------------------------------------------
 -- Photobooth panel (shows while you stand on the booth stage)
 ------------------------------------------------------------------------
-local boothPanel = make("Frame", { Size = UDim2.fromOffset(330, 470), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0),
-	BackgroundColor3 = DEEP, BackgroundTransparency = 0.05, Visible = false, ZIndex = 10 }, gui)
-corner(boothPanel, 14)
-stroke(boothPanel, GOLD, 3)
-text(boothPanel, "Then & Now Photobooth", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 10), TextColor3 = GOLD, ZIndex = 11 })
+local PANEL_TOP = Color3.fromRGB(56, 30, 54)
+local PANEL_BOTTOM = Color3.fromRGB(30, 17, 36)
+local CHIP = Color3.fromRGB(74, 46, 76)
+local CHIP_LINE = Color3.fromRGB(128, 96, 126)
+local INK = Color3.fromRGB(42, 24, 44)
+
+local PW = 360   -- panel width
+local boothPanel = make("Frame", { Name = "BoothPanel", Size = UDim2.fromOffset(PW, 560), AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -16, 0.5, 0), BackgroundColor3 = WHITE, Visible = false, ZIndex = 10 }, gui)
+corner(boothPanel, 16)
+stroke(boothPanel, GOLD, 2)
+make("UIGradient", { Rotation = 90, Color = ColorSequence.new(PANEL_TOP, PANEL_BOTTOM) }, boothPanel)
+
+-- header: maroon band with the booth name
+local header = make("Frame", { Size = UDim2.new(1, 0, 0, 70), BackgroundColor3 = WHITE, ZIndex = 11 }, boothPanel)
+corner(header, 16)
+make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(140, 34, 62), Color3.fromRGB(96, 20, 44)) }, header)
+make("Frame", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, -16), BackgroundColor3 = Color3.fromRGB(96, 20, 44),
+	BorderSizePixel = 0, ZIndex = 11 }, header)   -- squares off the bottom corners
+make("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, 0), BackgroundColor3 = GOLD, BorderSizePixel = 0, ZIndex = 12 }, header)
+text(header, "📸", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 15), ZIndex = 12 })
+text(header, "THEN & NOW", { Size = UDim2.new(1, -76, 0, 32), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left,
+	Font = Enum.Font.GothamBlack, TextColor3 = GOLD, ZIndex = 12 })
+text(header, "REUNION PHOTOBOOTH", { Size = UDim2.new(1, -76, 0, 14), Position = UDim2.fromOffset(63, 44), TextXAlignment = Enum.TextXAlignment.Left,
+	Font = Enum.Font.GothamMedium, TextColor3 = CREAM, ZIndex = 12 })
+
 local choiceButtons = { th = {}, nw = {}, pose = {} }
-local current = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile" }
+local current = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile", yr = Config.DEFAULT_BATCH_YEAR }
+local yearLabel, yearRows = nil, {}
 
 local function paintChoices()
 	for kind, list in pairs(choiceButtons) do
 		for id, b in pairs(list) do
 			local on = current[kind] == id
-			b.BackgroundColor3 = on and GOLD or PURPLE
-			b.TextColor3 = on and DEEP or WHITE
+			b.BackgroundColor3 = on and GOLD or CHIP
+			b.TextColor3 = on and INK or CREAM
+			b.UIStroke.Color = on and Color3.fromRGB(255, 226, 140) or CHIP_LINE
 		end
+	end
+	if yearLabel then yearLabel.Text = "Batch " .. tostring(current.yr or Config.DEFAULT_BATCH_YEAR) end
+	for yr, row in pairs(yearRows) do
+		local on = current.yr == yr
+		row.BackgroundColor3 = on and GOLD or CREAM
+		row.Font = on and Enum.Font.GothamBlack or Enum.Font.GothamMedium
 	end
 end
 
-local y = 46
+local y = 84
+local function sectionTitle(str)
+	text(boothPanel, str, { Size = UDim2.new(1, -32, 0, 14), Position = UDim2.fromOffset(16, y), TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.GothamBlack, TextColor3 = GOLD, ZIndex = 11 })
+	make("Frame", { Size = UDim2.new(1, -32, 0, 1), Position = UDim2.fromOffset(16, y + 19), BackgroundColor3 = Color3.fromRGB(110, 80, 100),
+		BorderSizePixel = 0, ZIndex = 11 }, boothPanel)
+	y += 27
+end
+
+local function chip(str, pos, size, onClick)
+	local b = make("TextButton", { Text = str, Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = CREAM, BackgroundColor3 = CHIP,
+		AutoButtonColor = true, Size = size, Position = pos, ZIndex = 12 }, boothPanel)
+	corner(b, 15)
+	make("UIStroke", { Color = CHIP_LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	make("UITextSizeConstraint", { MaxTextSize = 15 }, b)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7) }, b)
+	b.Activated:Connect(onClick)
+	return b
+end
+
 local function section(title, kind, ids, labelOf, perRow)
-	text(boothPanel, title, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, y), TextXAlignment = Enum.TextXAlignment.Left,
-		Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(220, 210, 240), ZIndex = 11 })
-	y += 22
-	local bw = math.floor((306 - (perRow - 1) * 6) / perRow)
+	sectionTitle(title)
+	local bw = math.floor((PW - 32 - (perRow - 1) * 6) / perRow)
 	for i, id in ipairs(ids) do
 		local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
-		local b = button(boothPanel, labelOf(id), { Size = UDim2.fromOffset(bw, 30), Position = UDim2.fromOffset(12 + col * (bw + 6), y + row * 36), ZIndex = 11 }, function()
+		choiceButtons[kind][id] = chip(labelOf(id), UDim2.fromOffset(16 + col * (bw + 6), y + row * 36), UDim2.fromOffset(bw, 30), function()
 			current[kind] = id
 			paintChoices()
 			ask("BoothChoice", kind, id)
 		end)
-		choiceButtons[kind][id] = b
 	end
 	y += math.ceil(#ids / perRow) * 36 + 8
 end
-section("THEN: your school uniform", "th", Config.THEN_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
-section("NOW: your alumni outfit", "nw", Config.NOW_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
+
+-- 1. Batch year dropdown
+sectionTitle("BATCH YEAR")
+local yearBox = make("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = CREAM, Size = UDim2.new(1, -32, 0, 38),
+	Position = UDim2.fromOffset(16, y), ZIndex = 12 }, boothPanel)
+corner(yearBox, 10)
+stroke(yearBox, GOLD, 2)
+text(yearBox, "🎓", { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(10, 7), ZIndex = 13 })
+yearLabel = text(yearBox, "Batch " .. current.yr, { Size = UDim2.new(1, -90, 0, 22), Position = UDim2.fromOffset(42, 8),
+	TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack, TextColor3 = INK, ZIndex = 13 })
+local arrow = text(yearBox, "▼", { Size = UDim2.fromOffset(18, 14), Position = UDim2.new(1, -30, 0, 12), TextColor3 = MAROON, ZIndex = 13 })
+local listY = y + 42
+y += 50
+
+local yearList = make("ScrollingFrame", { Size = UDim2.new(1, -32, 0, 0), Position = UDim2.fromOffset(16, listY), BackgroundColor3 = CREAM,
+	ScrollBarThickness = 6, ScrollBarImageColor3 = MAROON, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Visible = false, ZIndex = 40, ClipsDescendants = true }, boothPanel)
+corner(yearList, 10)
+stroke(yearList, GOLD, 2)
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, yearList)
+make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 10) }, yearList)
+
+local function closeYears()
+	yearList.Visible = false
+	arrow.Text = "▼"
+end
+local ROW_H = 30
+for yr = Config.BATCH_YEAR_LAST, Config.BATCH_YEAR_FIRST, -1 do
+	local row = make("TextButton", { Text = "Batch " .. yr, Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = INK,
+		BackgroundColor3 = CREAM, AutoButtonColor = true, Size = UDim2.new(1, 0, 0, ROW_H), LayoutOrder = Config.BATCH_YEAR_LAST - yr, ZIndex = 41 }, yearList)
+	corner(row, 6)
+	yearRows[yr] = row
+	row.Activated:Connect(function()
+		current.yr = yr
+		closeYears()
+		paintChoices()
+		ask("BoothChoice", "yr", yr)
+	end)
+end
+yearBox.Activated:Connect(function()
+	if yearList.Visible then closeYears() return end
+	yearList.Size = UDim2.new(1, -32, 0, 6 * (ROW_H + 2) + 8)
+	yearList.Visible = true
+	arrow.Text = "▲"
+	-- scroll so the chosen year is near the top
+	local index = Config.BATCH_YEAR_LAST - (current.yr or Config.DEFAULT_BATCH_YEAR)
+	yearList.CanvasPosition = Vector2.new(0, math.max(0, (index - 2) * (ROW_H + 2)))
+end)
+
+-- 2-4. Outfits and pose
+section("THEN  •  SCHOOL UNIFORM", "th", Config.THEN_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
+section("NOW  •  ALUMNI OUTFIT", "nw", Config.NOW_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
 local poseIds = {}
 for _, p in ipairs(Config.POSES) do table.insert(poseIds, p.Id) end
-section("Your pose", "pose", poseIds, function(id) return Config.GetPose(id).Name end, 3)
-local shootBtn = button(boothPanel, "Take Photo!", { Size = UDim2.fromOffset(306, 48), Position = UDim2.fromOffset(12, y + 4),
-	BackgroundColor3 = MAROON, ZIndex = 11 }, function()
+section("YOUR POSE", "pose", poseIds, function(id) return Config.GetPose(id).Name end, 3)
+
+-- 5. The big button and the album note
+local shootBtn = make("TextButton", { Text = "📸  TAKE PHOTO", Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = WHITE,
+	BackgroundColor3 = Color3.fromRGB(172, 36, 64), AutoButtonColor = true, Size = UDim2.new(1, -32, 0, 52), Position = UDim2.fromOffset(16, y + 2), ZIndex = 12 }, boothPanel)
+corner(shootBtn, 12)
+stroke(shootBtn, GOLD, 2)
+make("UITextSizeConstraint", { MaxTextSize = 24 }, shootBtn)
+make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12) }, shootBtn)
+shootBtn.Activated:Connect(function()
+	closeYears()
 	local ok, msg = ask("TakePhoto")
 	if not ok and msg then toast(msg, "alert") end
 end)
-stroke(shootBtn, GOLD, 2)
-boothPanel.Size = UDim2.fromOffset(330, y + 66)
+y += 60
+local albumNote = text(boothPanel, "Every photo saves to My Album automatically", { Size = UDim2.new(1, -32, 0, 14), Position = UDim2.fromOffset(16, y),
+	Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(214, 196, 210), ZIndex = 11 })
+boothPanel.Size = UDim2.fromOffset(PW, y + 26)
 paintChoices()
+
+refreshAlbumNote = function()
+	if state and state.albumCount then
+		albumNote.Text = string.format("Every photo saves to My Album  •  %d / %d", state.albumCount, state.albumMax or Config.ALBUM_MAX)
+	end
+end
 
 local function inZone()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -404,9 +610,14 @@ task.spawn(function()
 		local show = inZone()
 		if show ~= boothPanel.Visible then
 			boothPanel.Visible = show
-			if show and state and state.choice then
-				for k, v in pairs(state.choice) do current[k] = v end
-				paintChoices()
+			if not show then closeYears() end
+			if show then
+				state = ask("GetState") or state
+				if state and state.choice then
+					for k, v in pairs(state.choice) do current[k] = v end
+					paintChoices()
+				end
+				refreshAlbumNote()
 			end
 		end
 		task.wait(0.25)
@@ -418,17 +629,36 @@ local countLabel = text(gui, "", { Size = UDim2.fromOffset(420, 320), AnchorPoin
 	Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextStrokeTransparency = 0.2, Visible = false, ZIndex = 30 })
 local flashFrame = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 35 }, gui)
 
-local function showResult(photo)
-	local panel = openModal(720, 600, "Snap! Your Then & Now photo")
+local function showResult(photo, result)
+	result = result or {}
+	if state and result.count then state.albumCount = result.count refreshAlbumNote() end
+	local panel = openModal(720, 640, "Snap! Your Then & Now photo")
 	local card = photoCard(panel, photo, 660, 23)
 	card.Position = UDim2.fromOffset(30, 58)
+	-- what happened to the photo
+	local status
+	if result.saved then
+		status = string.format("✓ Saved to My Album (%d / %d)", result.count or 0, result.max or Config.ALBUM_MAX)
+		if result.pinned then status ..= "   ✓ Pinned in your locker, spot " .. result.pinned end
+	elseif result.full then
+		status = "Your album is full! Delete some photos in My Album to save new ones."
+	else
+		status = "This photo couldn't be saved (your data didn't load)."
+	end
+	text(panel, status, { Size = UDim2.new(1, -60, 0, 22), Position = UDim2.new(0, 30, 1, -100),
+		TextColor3 = result.saved and Color3.fromRGB(150, 230, 160) or Color3.fromRGB(255, 170, 170), Font = Enum.Font.GothamBold, ZIndex = 22 })
+	local albumBtn = button(panel, "📒  Open My Album", { Size = UDim2.fromOffset(300, 44), Position = UDim2.new(0.5, -310, 1, -64),
+		BackgroundColor3 = PURPLE, ZIndex = 22 }, function() showMyAlbum() end)
+	stroke(albumBtn, GOLD, 2)
 	local hasLocker = player:GetAttribute("LockerNo") ~= nil
-	local pinBtn = button(panel, hasLocker and "Pin to My Locker" or "Claim a hallway locker to pin it", { Size = UDim2.fromOffset(360, 44),
-		Position = UDim2.new(0.5, -180, 1, -58), BackgroundColor3 = hasLocker and Color3.fromRGB(40, 120, 70) or Color3.fromRGB(80, 70, 100),
+	local lockerText = (result.pinned and "🔒  See it in My Locker") or (hasLocker and "📌  Pin to My Locker") or "Claim a hallway locker to pin it"
+	local pinBtn = button(panel, lockerText, { Size = UDim2.fromOffset(300, 44),
+		Position = UDim2.new(0.5, 10, 1, -64), BackgroundColor3 = hasLocker and Color3.fromRGB(40, 120, 70) or Color3.fromRGB(80, 70, 100),
 		ZIndex = 22, AutoButtonColor = hasLocker }, function()
 		if not hasLocker then return end
 		local view = ask("MyLocker")
 		if not view then return end
+		if result.pinned then showLocker(view) return end
 		local free
 		for i = 1, Config.LOCKER_SLOTS do if not view.slots[i] then free = i break end end
 		if not free then
@@ -524,7 +754,7 @@ Event.OnClientEvent:Connect(function(kind, a, b)
 		end
 	elseif kind == "PhotoTaken" then
 		task.wait(0.6)
-		showResult(a)
+		showResult(a, b)
 	elseif kind == "TitleEarned" then
 		local t = Config.GetTitle(a)
 		if t then toast("NEW LEGEND TITLE: " .. t.Name .. "!  Press Titles to wear it.", "title", 6) end

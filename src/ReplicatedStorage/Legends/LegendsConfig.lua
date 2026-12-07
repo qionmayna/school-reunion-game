@@ -16,14 +16,21 @@
 
 local Config = {}
 
--- How many photos a player can keep, and how many fit inside a locker
-Config.ALBUM_MAX = 24
+-- How many photos a player can keep, and how many fit inside a locker.
+-- Photos are never deleted automatically: when the album is full, new photos
+-- aren't saved until the player deletes some in My Album.
+Config.ALBUM_MAX = 60
 Config.LOCKER_SLOTS = 6
 Config.BOOTH_MAX_PEOPLE = 6
 Config.BOOTH_COUNTDOWN = 3
 Config.BOOTH_COOLDOWN = 6           -- seconds between photos in the booth
 Config.STUDIO_PHOTO_BUDDIES = 2     -- Studio testing only: extra pretend batchmates in photos
 Config.DATASTORE_NAME = "HallwayLegends_v1"
+
+-- Batch year players can pick in the booth (shown on their photos and saved)
+Config.BATCH_YEAR_FIRST = 1960
+Config.BATCH_YEAR_LAST = 2026
+Config.DEFAULT_BATCH_YEAR = 2010
 
 -- Outfits players can pick in the booth (ids from UniformGallery > OutfitCatalog)
 Config.THEN_OUTFITS = { "BluePolo", "BlueBlouse", "MaroonPolo", "MaroonBlouse", "PERaglan", "PEStripe" }

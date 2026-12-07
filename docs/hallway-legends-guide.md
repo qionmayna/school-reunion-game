@@ -8,6 +8,14 @@ Added 2026-12-07 (place version 20).
 3. **Pin it.** Press "Pin to My Locker" on the finished photo, or open **My Locker** (left button) and click an empty spot. Your first pinned photo also shows as a small picture on the outside of your locker door. Others can "Peek Inside" your locker.
 4. **Earn titles.** Press **Titles** (left button) to see all titles, your progress, and to wear one. It floats above your head.
 
+## Photobooth upgrade (place v26)
+- New booth panel (plum, cream and gold) with a **Batch Year** dropdown (1960 to 2026). Your year is saved and remembered next visit. The year shows as a gold "BATCH 1998" ribbon on the NOW picture and in the caption. A group with different years shows "Batch 2008 & 2010".
+- Every photo **saves to My Album automatically** and stays there until you delete it. The album holds 60 photos and never deletes anything by itself; when it's full, new photos aren't saved until you delete some.
+- If you have a locker with an empty spot, the new photo is also pinned there automatically.
+- **My Album** button (left side, and inside My Locker): see all your photos, click one to see it bigger, or press **Delete** (asks first). Deleting also removes it from your locker.
+- The data is saved about 8 seconds after a photo is added or deleted, and again when you leave.
+- Year range and album size: `BATCH_YEAR_FIRST`, `BATCH_YEAR_LAST`, `DEFAULT_BATCH_YEAR`, `ALBUM_MAX` in LegendsConfig.
+
 ## Why the photos aren't real screenshots
 Roblox games can't save screenshots. Each photo is saved as a small recipe (who was in it, their uniform, outfit and pose). When someone looks at it, the server rebuilds the people as frozen avatar figures in front of a chalkboard (THEN) or a reunion party wall (NOW), and the screen shows them in a little 3D picture frame (ViewportFrame).
 

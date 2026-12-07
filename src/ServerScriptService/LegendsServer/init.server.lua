@@ -82,7 +82,7 @@ end
 
 local function newProfile()
 	return { v = 1, locker = 0, album = {}, pins = emptyPins(), title = Config.DEFAULT_TITLE,
-		earned = { [Config.DEFAULT_TITLE] = true }, stats = {}, sets = {} }
+		earned = { [Config.DEFAULT_TITLE] = true }, stats = {}, sets = {}, batchYear = Config.DEFAULT_BATCH_YEAR }
 end
 
 -- makes sure every field exists (older saves may miss some)
@@ -116,6 +116,17 @@ local function save(player)
 		store:UpdateAsync(key(player), function() return p end)
 	end)
 	if not ok then warn("[Legends] Save failed for", player.Name, err) end
+end
+
+-- save soon (used right after a photo is added or deleted), at most every 8 seconds
+local saveQueued = {}
+local function saveSoon(player)
+	if saveQueued[player] then return end
+	saveQueued[player] = true
+	task.delay(8, function()
+		saveQueued[player] = nil
+		if player.Parent then save(player) end
+	end)
 end
 
 ------------------------------------------------------------------------
@@ -372,7 +383,15 @@ local function getChoice(player)
 		c = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile" }
 		choices[player] = c
 	end
+	if not c.yr then
+		local p = profiles[player]
+		c.yr = p and p.batchYear or nil
+	end
 	return c
+end
+
+local function validYear(y)
+	return type(y) == "number" and y == math.floor(y) and y >= Config.BATCH_YEAR_FIRST and y <= Config.BATCH_YEAR_LAST
 end
 
 local function playersInBooth()
@@ -393,22 +412,35 @@ local function playersInBooth()
 	return out
 end
 
+-- Saves the photo in the player's album (it stays until they delete it) and,
+-- if they have a locker with an empty spot, pins it there too.
+-- Returns { saved = bool, pinned = slot or nil, count = photos in album }
 local function addToAlbum(player, photo)
 	local p = profiles[player]
-	if not p then return end
+	if not p then return { saved = false, count = 0 } end
+	if #p.album >= Config.ALBUM_MAX then
+		return { saved = false, full = true, count = #p.album }
+	end
 	table.insert(p.album, photo)
-	-- album full: drop the oldest photo that isn't pinned
-	while #p.album > Config.ALBUM_MAX do
-		local removed = false
-		for i, ph in ipairs(p.album) do
-			if not table.find(p.pins, ph.id) then
-				table.remove(p.album, i)
-				removed = true
+	local pinned
+	local no = player:GetAttribute("LockerNo")
+	if no then
+		for i = 1, Config.LOCKER_SLOTS do
+			if p.pins[i] == "" then
+				p.pins[i] = photo.id
+				pinned = i
 				break
 			end
 		end
-		if not removed then table.remove(p.album, 1) end
+		if pinned then
+			local count = 0
+			for i = 1, Config.LOCKER_SLOTS do if p.pins[i] ~= "" then count += 1 end end
+			setStatMax(player, "MostPins", count)
+			updatePlate(no)
+		end
 	end
+	saveSoon(player)
+	return { saved = true, pinned = pinned, count = #p.album }
 end
 
 local function flash()
@@ -434,13 +466,13 @@ local function takePhoto(trigger)
 		local ppl = {}
 		for _, pl in ipairs(people) do
 			local c = getChoice(pl)
-			table.insert(ppl, { u = pl.UserId, n = pl.DisplayName, p = c.pose, th = c.th, nw = c.nw })
+			table.insert(ppl, { u = pl.UserId, n = pl.DisplayName, p = c.pose, th = c.th, nw = c.nw, yr = c.yr })
 		end
 		if RunService:IsStudio() then
 			-- pretend batchmates so a group photo can be tested alone
 			for b = 1, Config.STUDIO_PHOTO_BUDDIES do
 				local pose = Config.POSES[math.random(#Config.POSES)].Id
-				table.insert(ppl, { u = -b, n = "Test Batchmate " .. b, p = pose,
+				table.insert(ppl, { u = -b, n = "Test Batchmate " .. b, p = pose, yr = getChoice(trigger).yr,
 					th = Config.THEN_OUTFITS[math.random(#Config.THEN_OUTFITS)], nw = Config.NOW_OUTFITS[math.random(#Config.NOW_OUTFITS)] })
 			end
 		end
@@ -448,13 +480,14 @@ local function takePhoto(trigger)
 		knownPhotos[photo.id] = photo
 		task.spawn(PhotoStudio.ensure, photo)
 		for _, pl in ipairs(people) do
-			addToAlbum(pl, photo)
+			local result = addToAlbum(pl, photo)
 			if getChoice(pl).pose == "Silly" then addStat(pl, "SillyPhotos", 1) end
 			for _, other in ipairs(people) do
 				if other ~= pl then addToSet(pl, "Friends", tostring(other.UserId)) end
 			end
 			addStat(pl, "Photos", 1)
-			Event:FireClient(pl, "PhotoTaken", photo)
+			result.max = Config.ALBUM_MAX
+			Event:FireClient(pl, "PhotoTaken", photo, result)
 		end
 	end)
 	if not ok then warn("[Legends] Photo error:", err) end
@@ -473,7 +506,7 @@ local function stateFor(player)
 	if not p then return nil end
 	return {
 		locker = player:GetAttribute("LockerNo") or 0, title = p.title, earned = p.earned,
-		progress = progressTable(p), choice = getChoice(player), albumCount = #p.album,
+		progress = progressTable(p), choice = getChoice(player), albumCount = #p.album, albumMax = Config.ALBUM_MAX,
 		saving = canSave[player] == true,
 	}
 end
@@ -534,8 +567,30 @@ function handlers.BoothChoice(player, kind, value)
 	if kind == "th" and validChoice(Config.THEN_OUTFITS, value) then c.th = value
 	elseif kind == "nw" and validChoice(Config.NOW_OUTFITS, value) then c.nw = value
 	elseif kind == "pose" and type(value) == "string" and Config.GetPose(value) then c.pose = value
+	elseif kind == "yr" and validYear(value) then
+		c.yr = value
+		local p = profiles[player]
+		if p then p.batchYear = value end
 	else return false end
 	return true, c
+end
+
+-- deletes a photo from the album (and from the locker if it was pinned)
+function handlers.DeletePhoto(player, photoId)
+	local p = profiles[player]
+	if not p or type(photoId) ~= "string" then return false end
+	local index
+	for i, ph in ipairs(p.album) do if ph.id == photoId then index = i break end end
+	if not index then return false, "That photo isn't in your album." end
+	table.remove(p.album, index)
+	local unpinned = false
+	for i = 1, Config.LOCKER_SLOTS do
+		if p.pins[i] == photoId then p.pins[i] = "" unpinned = true end
+	end
+	local no = player:GetAttribute("LockerNo")
+	if unpinned and no then updatePlate(no) end
+	saveSoon(player)
+	return true, #p.album
 end
 
 function handlers.TakePhoto(player)
