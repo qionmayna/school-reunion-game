@@ -23,3 +23,9 @@ Added 2026-12-07 (place version 21). Works like Red Light, Green Light.
 - `StarterPlayerScripts.QuietPleaseClient`: the banner, countdown, tiptoe and results screen.
 - `ServerStorage.MapTools.QuietPleaseBuilder`: built `Workspace.School.Library.QuietPlease` (mat, rules board, return cart, door spot, Librarian start and walking route) and `GameplayMarkers.QuietPlease.JoinZone`. `undo()` removes them.
 - The Librarian is created by the server when the game starts, so you won't see her in Edit mode.
+- Sounds (`QuietConfig.SOUNDS`): page turn when she starts reading, a sneaky sting for "Hmm...?", a whistle when she catches someone, a jingle when you return a book. All are Roblox licensed sound effects (ProSoundEffects / APM Music) from the Creator Store.
+- `ServerStorage.MapTools.LibraryDecor` (already run, place v22): book spine stripes (children of each Book), shelf category plaques, and `Library.Decor` (circulation desk, card catalog, reading lamps, globe, posters, clock, bulletin board, book stacks). `undo()` removes them.
+- Chairs at the reading tables were turned to face the table, and bean bag seats now face the coffee table and sit a little higher (original CFrame saved in the `OrigCFrame` attribute).
+
+## Lobby music
+`StarterPlayerScripts.LobbyMusicClient` plays "Sunny Side" and "Sunshine Strum" (Roblox Creator Store, verified DistrokidOfficial uploads that Roblox licenses for use in experiences) while you are in the lobby, fading in and out. The "♪ Music: On/Off" button under My Locker turns it off for you.

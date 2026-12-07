@@ -214,6 +214,15 @@ QuietEvent.OnClientEvent:Connect(function(kind, a, b, c)
 		flash.BackgroundTransparency = 0.45
 		TweenService:Create(flash, TweenInfo.new(0.8), { BackgroundTransparency = 1 }):Play()
 	elseif kind == "Returned" then
+		local id = Config.SOUNDS and Config.SOUNDS.Returned
+		if id and id ~= 0 then
+			local snd = Instance.new("Sound")
+			snd.SoundId = "rbxassetid://" .. id
+			snd.Volume = 0.5
+			snd.Parent = gui
+			snd.Ended:Connect(function() snd:Destroy() end)
+			snd:Play()
+		end
 		local t = TweenService:Create(banner, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), { Size = UDim2.fromOffset(470, 92) })
 		t:Play()
 	elseif kind == "Results" then

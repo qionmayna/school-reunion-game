@@ -47,6 +47,15 @@ Config.NOISE_SPEED = 11          -- "running" speed that makes noise (tiptoe is 
 Config.NORMAL_SPEED = 16
 Config.TIPTOE_SPEED = 7
 
+-- Sounds (Roblox licensed sound effects from the Creator Store:
+-- ProSoundEffects and APM Music, free to use in any Roblox experience)
+Config.SOUNDS = {
+	PageTurn = 9118835414,   -- she turns a page while reading
+	Hmm = 1840076509,        -- sneaky "Hmm...?" sting before she turns
+	Caught = 9117261163,     -- short whistle when she catches someone
+	Returned = 9040476898,   -- happy jingle when you return a book
+}
+
 -- Words on screen
 Config.TEXT = {
 	Read = "She's reading... SNEAK!",

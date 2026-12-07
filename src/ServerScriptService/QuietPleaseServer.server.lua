@@ -80,6 +80,12 @@ end
 -- The Librarian
 ------------------------------------------------------------------------
 local librarian, libHum, libRoot, bubble, lookLight
+local sfx = {}
+
+local function playSfx(name)
+	local snd = sfx[name]
+	if snd then snd.TimePosition = 0; snd:Play() end
+end
 
 local function weld(a, b)
 	local w = Instance.new("WeldConstraint")
@@ -207,6 +213,21 @@ local function buildLibrarian()
 	lookLight.Enabled = false
 	lookLight.Parent = head
 
+	-- her sounds (3D: louder when you are close to her)
+	for name, vol in pairs({ PageTurn = 0.6, Hmm = 0.7, Caught = 0.45 }) do
+		local id = Config.SOUNDS and Config.SOUNDS[name]
+		if id and id ~= 0 then
+			local snd = Instance.new("Sound")
+			snd.Name = name
+			snd.SoundId = "rbxassetid://" .. id
+			snd.Volume = vol
+			snd.RollOffMinDistance = 15
+			snd.RollOffMaxDistance = 90
+			snd.Parent = head
+			sfx[name] = snd
+		end
+	end
+
 	-- server owns her physics
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -332,6 +353,14 @@ local usedBook = {}
 
 local spawnBook -- forward
 
+-- hide or show a shelf book (and the little spine stripes on it)
+local function setBookHidden(book, hidden, oldTransparency)
+	book.Transparency = hidden and 1 or (oldTransparency or 0)
+	for _, d in ipairs(book:GetChildren()) do
+		if d:IsA("BasePart") then d.Transparency = hidden and 1 or 0 end
+	end
+end
+
 local function grab(player, glow)
 	local info = glowing[glow]
 	if not info then return end
@@ -347,7 +376,7 @@ local function grab(player, glow)
 	if not root then return end
 	glowing[glow] = nil
 	usedBook[info.book] = nil
-	info.book.Transparency = info.oldTransparency
+	setBookHidden(info.book, false, info.oldTransparency)
 	glow:Destroy()
 
 	-- carry it in the right hand
@@ -445,13 +474,13 @@ spawnBook = function()
 
 	usedBook[book] = true
 	glowing[glow] = { book = book, value = value, oldTransparency = book.Transparency }
-	book.Transparency = 1
+	setBookHidden(book, true)
 	glow.Parent = props
 end
 
 local function clearBooks()
 	for glow, info in pairs(glowing) do
-		info.book.Transparency = info.oldTransparency
+		setBookHidden(info.book, false, info.oldTransparency)
 		usedBook[info.book] = nil
 		glow:Destroy()
 	end
@@ -493,6 +522,7 @@ local function caught(player)
 	toast(player, Config.TEXT.Caught, Color3.fromRGB(255, 120, 120))
 	sendToDoor(player)
 	say("Shhh! Out!", Color3.fromRGB(255, 170, 170))
+	playSfx("Caught")
 	QuietEvent:FireClient(player, "Caught")
 end
 
@@ -538,6 +568,7 @@ local function walkLoop()
 		-- READ: walk the route
 		setPhase("Read")
 		say("📖")
+		if roundRunning then playSfx("PageTurn") end
 		lookLight.Enabled = false
 		libHum.AutoRotate = true
 		heardNoise = false
@@ -560,6 +591,7 @@ local function walkLoop()
 		libHum:MoveTo(libRoot.Position)
 		libHum.AutoRotate = false
 		setPhase("Warn")
+		playSfx("Hmm")
 		if heardNoise then
 			say("Shhh!!", Color3.fromRGB(255, 220, 150))
 			task.wait(Config.WARN_TIME * 0.6)
