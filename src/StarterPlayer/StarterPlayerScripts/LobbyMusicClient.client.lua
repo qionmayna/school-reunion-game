@@ -43,8 +43,8 @@ local ZONES = {
 		Ambience = { Id = 9119445848, Volume = 0.35 }, -- dining room chatter + plates
 	},
 	Party = {
-		-- the party stage and dance floor between the court and the east building
-		Min = Vector3.new(50, -10, -158), Max = Vector3.new(80, 60, -104),
+		-- the party stage, dance floor and party tables between the court and the east building
+		Min = Vector3.new(50, -10, -158), Max = Vector3.new(110, 60, -78),
 		Volume = 0.4,
 		DJ = true,    -- plays the song picked at the DJ Batchmate booth (ReplicatedStorage.PartySongs)
 		Tracks = {},

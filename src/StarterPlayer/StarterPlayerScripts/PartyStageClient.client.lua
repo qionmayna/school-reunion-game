@@ -23,7 +23,7 @@ local player = Players.LocalPlayer
 
 -- the party area: dance floor + stage (studs)
 local AREA_MIN = Vector3.new(54, -5, -154)
-local AREA_MAX = Vector3.new(80, 20, -111)
+local AREA_MAX = Vector3.new(108, 20, -104)
 
 local COLORS = {
 	Color3.fromRGB(230, 60, 70), Color3.fromRGB(255, 200, 40), Color3.fromRGB(60, 130, 230),
@@ -49,13 +49,13 @@ local DANCES_R6 = { { "Dance 1", 182435998 }, { "Dance 2", 182491037 }, { "Dance
 
 ------------------------------------------------------------------ floor + lights
 local step = 0
-local function floorColor(c, r, mode)
+local function floorColor(c, r, mode, mc, mr)
 	if mode == 1 then          -- checkerboard that swaps
 		return COLORS[((c + r + step) % 2 == 0) and (step % #COLORS + 1) or ((step + 3) % #COLORS + 1)]
 	elseif mode == 2 then      -- rainbow wave rolling toward the stage
 		return COLORS[((r + step) % #COLORS) + 1]
 	elseif mode == 3 then      -- rings from the middle
-		local d = math.floor(math.abs(c - 2) + math.abs(r - 2.5))
+		local d = math.floor(math.abs(c - mc) + math.abs(r - mr))
 		return COLORS[((d - step) % #COLORS) + 1]
 	else                       -- confetti
 		return COLORS[math.random(#COLORS)]
@@ -67,7 +67,18 @@ task.spawn(function()
 		step += 1
 		local mode = math.floor(step / 16) % 4 + 1
 		for _, t in ipairs(CollectionService:GetTagged("DanceTile")) do
-			t.Color = floorColor(t:GetAttribute("Col") or 0, t:GetAttribute("Row") or 0, mode)
+			local f = t.Parent
+			local mc = ((f and f:GetAttribute("Cols") or 5) - 1) / 2
+			local mr = ((f and f:GetAttribute("Rows") or 6) - 1) / 2
+			t.Color = floorColor(t:GetAttribute("Col") or 0, t:GetAttribute("Row") or 0, mode, mc, mr)
+		end
+		-- the LED screens on the stage glow in the party colors
+		for k, s in ipairs(CollectionService:GetTagged("PartyScreen")) do
+			local bg = s:FindFirstChild("Bg", true)
+			if bg then
+				local col = COLORS[((step + k * 3) % #COLORS) + 1]
+				bg.BackgroundColor3 = col:Lerp(Color3.fromRGB(40, 10, 50), 0.35)
+			end
 		end
 		for _, lens in ipairs(CollectionService:GetTagged("PartyLightLens")) do
 			local i = lens:GetAttribute("Index") or 1

@@ -11,6 +11,16 @@ The batchmates' party corner on the grass lot between the covered basketball cou
 - **DJ Batchmate booth** (place v32): walk up to the DJ table and press **E** ("Pick a Song"). A song list opens; tap a song and everyone at the party hears it, starting at the same moment. A sign above the table shows the song and who picked it. Each player can pick once every 8 seconds. When a song ends, the next one starts by itself. The Music: On / Off button still mutes it just for you.
 - A **Dances** button shows up on the dance floor and the stage. It opens a side list of 27 real looping dances (Party Dance, Groove, Hip Hop, Floss, Line Dance, Cha Cha, Samba, Shuffle, Break Dance, Robot and more). Pick one, press **Random** for a surprise, or **Stop**. Walking also stops the dance. The list sits on the right so you can watch yourself dance. Older blocky R6 avatars get the 3 classic dances. (Place v32: poses and short gestures were removed, only real dances are left.)
 
+## The bigger stage (place v46)
+The white east classroom building was moved 34 studs east, next to the fence (it now runs from about x 111 to 162; the fence is at x 166). The party corner uses the freed space:
+- The stage is now about twice as wide (x 55 to 107, was 24 studs wide, now 52). It has wide stairs in the middle plus the two corner steps, two skirt signs ("BATCH REUNION" and "PARTY NIGHT!"), two LED screens beside the tarp ("SAYAW NA!" and "PARTY TIME!") that glow in the party colors, and 4 speaker stacks.
+- The truss has 12 party lights, two mirror balls and a "BATCH REUNION PARTY" banner.
+- The dance floor is 12 x 7 tiles (was 5 x 6). The "rings" pattern now starts from the middle of the bigger floor.
+- Banderitas hang from 3 poles.
+- 6 round **party tables** with balloon centerpieces and 4 chairs each (you can sit) are north of the dance floor.
+- The party music zone and the Dances button area were made bigger to match. The Dev panel's Party Stage and DJ Booth teleports point to the new spots.
+- `undo()` in the build script also moves the building back.
+
 ## Who can pick songs (place v36)
 Everyone can open the DJ list and hear the music, but **picking** a song is locked. It unlocks in one of two ways:
 1. **Earn 5 Legend Titles** (the starting "Batchmate" title doesn't count). Titles come from playing: photobooth, Patintero, Quiet Please!, exploring the campus, the Uniform Gallery and coming back on 3 days. Tap **★ Titles** to see them.
@@ -32,7 +42,7 @@ Famous radio hits (OPM or international trending songs) are copyrighted, and Rob
 To add a song, find free audio by DistrokidOfficial or APMOfficial in the Creator Store and add `{ Name, Tag, Id, Length }` to `ReplicatedStorage.PartySongs`.
 
 ## Where things are
-- Build script: `ServerStorage.MapTools.PartyStage` (`run()` builds it, `undo()` removes it). It also moved one coconut palm 6 studs back so its leaves don't poke through the tarp; `undo()` puts it back.
+- Build script: `ServerStorage.MapTools.PartyStage` (`run()` builds it, `undo()` removes it). It also moves two coconut palms 6 studs back so their leaves don't poke through the backdrop, and moves the east building next to the fence; `undo()` puts them all back.
 - Built model: `Workspace.School.PartyStage`.
 - Lights, dance floor colors and the Dance button: `StarterPlayerScripts.PartyStageClient`.
 - DJ booth: `ServerScriptService.PartyDJServer` (prompt, sign, song picks, next song) and the song list `ReplicatedStorage.PartySongs`. The DJ panel is in PartyStageClient.
