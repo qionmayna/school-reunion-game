@@ -145,6 +145,15 @@ One wall now goes all the way around the campus, in the same style as the old fr
 - The old front-yard side fences (at x -75 and x 65) would have been in the middle of the campus. They were moved to `ServerStorage.MapBackup.FrontYardSideFences`.
 - Built by `ServerStorage.MapTools.PerimeterWall`. To change it, run `undo()` and then `run()` in the Command Bar.
 
+## Classrooms in the yellow back building (added 8 December 2026, place version 42)
+
+The yellow two-floor building behind the court is no longer a solid block. You can walk into its classrooms.
+- **10 classrooms:** Rooms 101-105 downstairs and 201-205 upstairs (go up the stairs in the white entrance tower). Each one has a chalkboard ("Welcome back, Batchmates!"), a teacher's desk and chair, rows of arm chairs you can sit on, ceiling lamps, ceiling fans, a clock, a bulletin board and the room name.
+- **Doors open by themselves** when you walk up to them and close again after you leave. The script is `ServerScriptService.ClassroomDoors`. It moves every door tagged `ClassroomDoor`.
+- **Grills on both ends of the corridors:** a low yellow wall with a maroon top and black steel window grills, on both floors and at both ends of the building. An invisible wall behind each grill stops players from slipping through.
+- The part behind the white tower (x -12.5 to 13.5) stays solid.
+- Built by `ServerStorage.MapTools.BackBuildingInteriors`. `undo()` puts the old solid block and door frames back (they are kept in `ServerStorage.MapBackup.BackBuilding_Interiors`). `run()` builds everything again.
+
 ## 6. What comes next (not built yet)
 
 Step 2: hallway tag rounds (timer + scoreboard), Guardian behavior, uniform picking, reading points.
