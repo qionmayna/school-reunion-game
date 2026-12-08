@@ -208,6 +208,12 @@ local function checkTitles(player)
 			Event:FireClient(player, "TitleEarned", t.Id)
 		end
 	end
+	-- how many titles you've earned (not counting the starting "Batchmate"); the DJ booth reads this
+	local n = 0
+	for id in pairs(p.earned) do
+		if id ~= Config.DEFAULT_TITLE and Config.GetTitle(id) then n += 1 end
+	end
+	player:SetAttribute("TitlesEarned", n)
 end
 
 local function addStat(player, stat, n)

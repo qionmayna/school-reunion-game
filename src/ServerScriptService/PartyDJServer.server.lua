@@ -2,7 +2,8 @@
   PartyDJServer  (Script in ServerScriptService)
   The "DJ Batchmate" booth on the party stage:
    - walk up to the DJ table and press E ("Pick a Song")
-   - pick a song from ReplicatedStorage.PartySongs
+   - pick a song from ReplicatedStorage.PartySongs (unlocked by the DJ Pass
+     or by earning Legend Titles, see WHO MAY PICK SONGS below)
    - everyone at the party hears the same song at the same time
   When a song ends, the next one in the list starts by itself.
   A sign above the DJ table shows what's playing and who picked it.
@@ -20,6 +21,14 @@ local Songs = require(ReplicatedStorage:WaitForChild("PartySongs"))
 local PICK_COOLDOWN = 8      -- seconds between picks for one player
 local MAX_DISTANCE = 16      -- how close you must be to the DJ table
 
+-- WHO MAY PICK SONGS
+-- Everyone can open the list and hear the music, but picking a song is unlocked by EITHER:
+--   1. owning the "DJ Pass" Game Pass, or
+--   2. earning TITLES_NEEDED Legend Titles (the starting "Batchmate" title doesn't count).
+-- Make the Game Pass on the Creator Dashboard, then put its number here (0 = no pass yet).
+local DJ_PASS_ID = 0
+local TITLES_NEEDED = 5
+
 -- shared state everyone's screen reads
 local folder = Instance.new("Folder")
 folder.Name = "PartyDJ"
@@ -28,7 +37,41 @@ local startTime = Instance.new("NumberValue"); startTime.Name = "StartTime"; sta
 local pickedBy = Instance.new("StringValue"); pickedBy.Name = "PickedBy"; pickedBy.Parent = folder
 local openEvent = Instance.new("RemoteEvent"); openEvent.Name = "Open"; openEvent.Parent = folder
 local pickEvent = Instance.new("RemoteEvent"); pickEvent.Name = "Pick"; pickEvent.Parent = folder
+folder:SetAttribute("PassId", DJ_PASS_ID)
+folder:SetAttribute("TitlesNeeded", TITLES_NEEDED)
 folder.Parent = ReplicatedStorage
+
+------------------------------------------------------------------ unlocking
+local MarketplaceService = game:GetService("MarketplaceService")
+local hasPass = {}
+
+local function refreshUnlock(player)
+	local titles = player:GetAttribute("TitlesEarned") or 0
+	player:SetAttribute("DJUnlocked", hasPass[player] == true or titles >= TITLES_NEEDED)
+end
+
+local function onJoin(player)
+	player:GetAttributeChangedSignal("TitlesEarned"):Connect(function() refreshUnlock(player) end)
+	refreshUnlock(player)
+	if DJ_PASS_ID > 0 then
+		local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, DJ_PASS_ID)
+		if ok and owns then
+			hasPass[player] = true
+			refreshUnlock(player)
+		end
+	end
+end
+Players.PlayerAdded:Connect(onJoin)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onJoin, p) end
+Players.PlayerRemoving:Connect(function(p) hasPass[p] = nil end)
+
+-- bought the pass just now (works right away, no rejoin needed)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	if purchased and passId == DJ_PASS_ID then
+		hasPass[player] = true
+		refreshUnlock(player)
+	end
+end)
 
 local stage = Workspace:WaitForChild("School"):WaitForChild("PartyStage", 30)
 local djTable = stage and stage:WaitForChild("DJTable", 10)
@@ -88,6 +131,7 @@ end
 local lastPick = {}
 pickEvent.OnServerEvent:Connect(function(player, i)
 	if type(i) ~= "number" or i ~= math.floor(i) or not Songs[i] then return end
+	if player:GetAttribute("DJUnlocked") ~= true then return end
 	local now = os.clock()
 	if lastPick[player] and now - lastPick[player] < PICK_COOLDOWN then return end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

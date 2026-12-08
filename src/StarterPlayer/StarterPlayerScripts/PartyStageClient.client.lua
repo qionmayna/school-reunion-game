@@ -7,7 +7,8 @@
      It opens a list of dances: pick one to dance, "Random" for a surprise,
      "Stop" to stop. Walking also stops the dance.
    - the DJ Batchmate list: press E at the DJ table to pick the party song
-     (PartyDJServer plays it for everyone).
+     (PartyDJServer plays it for everyone). Picking is locked until you own
+     the DJ Pass or have earned enough Legend Titles; the list shows how.
   The dances are Roblox's own emote animations (made by Roblox, so every game
   may play them). To add one, put its animation id in DANCES below.
   The party music is played by LobbyMusicClient (the "Party" zone), so the
@@ -287,6 +288,10 @@ for i, s in ipairs(Songs) do
 	new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, tag)
 	row.Activated:Connect(function()
 		if not dj then return end
+		if not player:GetAttribute("DJUnlocked") then
+			djNow.Text = "🔒 Locked: earn " .. (dj:GetAttribute("TitlesNeeded") or 5) .. " Titles or get the DJ Pass to pick songs"
+			return
+		end
 		if os.clock() - lastPickAt < 8 then
 			djNow.Text = "Wait a few seconds before picking again"
 			return
@@ -295,6 +300,46 @@ for i, s in ipairs(Songs) do
 		dj.Pick:FireServer(i)
 	end)
 	songRows[i] = row
+end
+
+-- Locked box: song picking unlocks with the DJ Pass (Game Pass) or by earning enough Legend Titles.
+-- Until then you can still open the list and see what's playing.
+local MarketplaceService = game:GetService("MarketplaceService")
+local djLock = new("Frame", { Name = "DJLock", Position = UDim2.fromOffset(12, 104), Size = UDim2.new(1, -24, 0, 150),
+	BackgroundColor3 = Color3.fromRGB(70, 40, 70), Visible = false }, djPanel)
+round(djLock, 12)
+outline(djLock, GOLD, 2)
+new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 22), Font = Enum.Font.GothamBlack,
+	TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Text = "🔒 SONG PICKING IS LOCKED" }, djLock)
+new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 32), Size = UDim2.new(1, -24, 0, 15), Font = Enum.Font.GothamMedium,
+	TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CREAM, Text = "Unlock it one of two ways:" }, djLock)
+local lockTitles = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 52), Size = UDim2.new(1, -24, 0, 36), Font = Enum.Font.GothamBold,
+	TextScaled = true, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CREAM, Text = "" }, djLock)
+local lockBuy = new("TextButton", { Name = "BuyDJPass", Position = UDim2.fromOffset(12, 98), Size = UDim2.new(1, -24, 0, 40),
+	BackgroundColor3 = Color3.fromRGB(60, 160, 90), Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = "" }, djLock)
+round(lockBuy, 10)
+new("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, lockBuy)
+lockBuy.Activated:Connect(function()
+	local id = dj and dj:GetAttribute("PassId") or 0
+	if id > 0 then
+		MarketplaceService:PromptGamePassPurchase(player, id)
+	end
+end)
+
+local function paintLock()
+	if not dj then return end
+	local unlocked = player:GetAttribute("DJUnlocked") == true
+	local need = dj:GetAttribute("TitlesNeeded") or 5
+	local have = player:GetAttribute("TitlesEarned") or 0
+	djLock.Visible = not unlocked
+	lockTitles.Text = "★ 1. Earn " .. need .. " Legend Titles (you have " .. math.min(have, need) .. "/" .. need .. ").  Tap ★ Titles to see how."
+	local id = dj:GetAttribute("PassId") or 0
+	lockBuy.Text = id > 0 and "🎟 2. Get the DJ Pass" or "🎟 2. DJ Pass: coming soon"
+	lockBuy.AutoButtonColor = id > 0
+	lockBuy.BackgroundColor3 = id > 0 and Color3.fromRGB(60, 160, 90) or Color3.fromRGB(110, 100, 110)
+	djList.Position = UDim2.fromOffset(12, unlocked and 106 or 262)
+	djList.Size = UDim2.new(1, -24, 1, unlocked and -118 or -274)
+	for _, row in pairs(songRows) do row.BackgroundTransparency = unlocked and 0 or 0.35 end
 end
 
 local function paintDJ()
@@ -308,6 +353,7 @@ local function paintDJ()
 	local s = Songs[i]
 	local who = dj.PickedBy.Value
 	djNow.Text = s and ("♪ Now playing: " .. s.Name .. (who ~= "" and ("  •  picked by " .. who) or "")) or ""
+	paintLock()
 end
 
 if dj then
@@ -319,6 +365,9 @@ if dj then
 	dj.SongIndex.Changed:Connect(paintDJ)
 	dj.StartTime.Changed:Connect(paintDJ)
 	dj.PickedBy.Changed:Connect(paintDJ)
+	player:GetAttributeChangedSignal("DJUnlocked"):Connect(paintLock)
+	player:GetAttributeChangedSignal("TitlesEarned"):Connect(paintLock)
+	dj:GetAttributeChangedSignal("PassId"):Connect(paintLock)
 end
 
 local function inArea(p)
