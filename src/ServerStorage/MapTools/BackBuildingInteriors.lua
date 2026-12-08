@@ -374,7 +374,17 @@ function M.run()
 	local body = bb:FindFirstChild("Body")
 	if body then body.Parent = backup end
 
-	-- window holes, read from the windows that are already on the building
+	-- the side windows right next to the corridor grills are removed (user asked);
+	-- they are kept in the backup folder
+	for _, p in ipairs(bb:GetChildren()) do
+		if p:IsA("BasePart") and p.Name:match("^Window") and (math.abs(p.Position.X - X1) < 1.5 or math.abs(p.Position.X - X0) < 1.5)
+			and math.abs(p.Position.Z - (ZF - 2)) < 0.6 then
+			p:SetAttribute("BBI_RemovedWindow", true)
+			p.Parent = backup
+		end
+	end
+
+	-- window holes, read from the windows that are still on the building
 	local front, back, east, west = {}, {}, {}, {}
 	for _, p in ipairs(bb:GetChildren()) do
 		if p:IsA("BasePart") and p.Name == "WindowGlass" then
@@ -534,7 +544,10 @@ function M.undo()
 	end
 	if backup then
 		for _, frame in ipairs(backup:GetChildren()) do
-			if frame.Name == "DoorFrame" then
+			if frame:GetAttribute("BBI_RemovedWindow") then
+				frame:SetAttribute("BBI_RemovedWindow", nil)
+				frame.Parent = bb
+			elseif frame.Name == "DoorFrame" then
 				local path = frame:GetAttribute("OriginalParent")
 				local model = path and bb:FindFirstChild(path:match("Room %d+$") or "")
 				if model then frame.Parent = model end
