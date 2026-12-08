@@ -122,6 +122,10 @@ Config.TITLES = {
 	{ Id = "FoodTripper",     Name = "Food Tripper",     Color = Color3.fromRGB(255, 215, 120), Desc = "Eat 6 different canteen foods (press EAT while holding it).", Set = "Foods", Goal = 6 },
 	{ Id = "KainTayo",        Name = "Kain Tayo!",       Color = Color3.fromRGB(130, 225, 170), Desc = "Finish 3 meals while sitting at a canteen table.", Stat = "TableMeals", Goal = 3 },
 	{ Id = "ChikaChampion",   Name = "Chika Champion",   Color = Color3.fromRGB(255, 140, 200), Desc = "Chat with 6 different people in the canteen.", Set = "CanteenChats", Goal = 6 },
+	-- Guidance Office titles (run by GuidanceServer)
+	{ Id = "MemoryKeeper",    Name = "Memory Keeper",    Color = Color3.fromRGB(120, 215, 205), Desc = "Answer 20 Memory Check questions right in the Guidance Office.", Stat = "MemoryCorrect", Goal = 20 },
+	{ Id = "GuidanceGraduate", Name = "Guidance Graduate", Color = Color3.fromRGB(185, 230, 120), Desc = "Pass Ma'am Grace's Memory Check 3 times (4 or 5 right).", Stat = "MemoryPasses", Goal = 3 },
+	{ Id = "SlamBookStar",    Name = "Slam Book Star",   Color = Color3.fromRGB(255, 165, 215), Desc = "Write in the Slam Book 3 times.", Stat = "SlamEntries", Goal = 3 },
 }
 
 function Config.GetTitle(id)
