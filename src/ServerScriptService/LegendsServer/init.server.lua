@@ -662,7 +662,21 @@ local function onPlayerAdded(player)
 	if player.Parent == nil then return end
 	profiles[player] = profile
 	canSave[player] = ok
-	for _, ph in ipairs(profile.album) do knownPhotos[ph.id] = ph end
+	-- take the old pretend "Test Batchmate" figures (Studio testing) out of saved photos
+	local cleaned = false
+	for _, ph in ipairs(profile.album) do
+		if type(ph.ppl) == "table" then
+			for i = #ph.ppl, 1, -1 do
+				local person = ph.ppl[i]
+				if type(person) == "table" and type(person.n) == "string" and person.n:match("^Test Batchmate") then
+					table.remove(ph.ppl, i)
+					cleaned = true
+				end
+			end
+		end
+		knownPhotos[ph.id] = ph
+	end
+	if cleaned then saveSoon(player) end
 	addToSet(player, "Days", os.date("!%Y-%m-%d"))
 	checkTitles(player)
 	-- get your saved locker back if nobody else has it

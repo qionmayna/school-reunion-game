@@ -24,7 +24,7 @@ Config.LOCKER_SLOTS = 6
 Config.BOOTH_MAX_PEOPLE = 6
 Config.BOOTH_COUNTDOWN = 3
 Config.BOOTH_COOLDOWN = 6           -- seconds between photos in the booth
-Config.STUDIO_PHOTO_BUDDIES = 2     -- Studio testing only: extra pretend batchmates in photos
+Config.STUDIO_PHOTO_BUDDIES = 0     -- Studio testing only: extra pretend batchmates in photos (0 = off)
 Config.DATASTORE_NAME = "HallwayLegends_v1"
 
 -- Batch year players can pick in the booth (shown on their photos and saved)

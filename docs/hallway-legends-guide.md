@@ -24,6 +24,7 @@ Added 2026-12-07 (place version 20).
 - Every person on the stage gets the photo in their own album. The caption says who you were with ("You with Ana & Mark").
 - Jump and cap photos use a taller frame so heads and caps are not cut off (the `Lift` attribute on the built scene).
 - Settings: `GROUP_POSES`, `SCENES`, `SHUTTER_SOUND` in LegendsConfig.
+- Only real players are in photos. The pretend "Test Batchmate" figures used for testing in Studio are off (`STUDIO_PHOTO_BUDDIES = 0`), and any old ones are taken out of saved photos when a player joins (place v29).
 
 ## Why the photos aren't real screenshots
 Roblox games can't save screenshots. Each photo is saved as a small recipe (who was in it, their uniform, outfit and pose). When someone looks at it, the server rebuilds the people as frozen avatar figures in front of a chalkboard (THEN) or a reunion party wall (NOW), and the screen shows them in a little 3D picture frame (ViewportFrame).

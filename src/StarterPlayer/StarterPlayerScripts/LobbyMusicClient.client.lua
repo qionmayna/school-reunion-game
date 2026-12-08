@@ -1,9 +1,10 @@
 --[[
   LobbyMusicClient  (LocalScript in StarterPlayerScripts)
   ---------------------------------------------------------------
-  Background sound for two places:
+  Background sound for three places:
    - LOBBY: cheerful music.
    - CANTEEN: soft music plus the sound of people chatting and plates clinking.
+   - PARTY: dance music at the party stage.
   - The sound fades in when you walk in and fades out when you leave.
   - The songs take turns (one ends, the next one starts).
   - The "Music: On / Off" button on the left turns it all off just for you.
@@ -39,6 +40,15 @@ local ZONES = {
 			{ Id = 1836905105, Name = "Day Off" },
 		},
 		Ambience = { Id = 9119445848, Volume = 0.35 }, -- dining room chatter + plates
+	},
+	Party = {
+		-- the party stage and dance floor between the court and the east building
+		Min = Vector3.new(50, -10, -158), Max = Vector3.new(80, 60, -104),
+		Volume = 0.4,
+		Tracks = {
+			{ Id = 1837895437, Name = "The Vibe Is Right Tonight" },
+			{ Id = 9046488374, Name = "Beyond Your Limit" },
+		},
 	},
 }
 
