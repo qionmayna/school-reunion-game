@@ -154,6 +154,18 @@ The yellow two-floor building behind the court is no longer a solid block. You c
 - The part behind the white tower (x -12.5 to 13.5) stays solid.
 - Built by `ServerStorage.MapTools.BackBuildingInteriors`. `undo()` puts the old solid block and door frames back (they are kept in `ServerStorage.MapBackup.BackBuilding_Interiors`). `run()` builds everything again.
 
+## Pro covered court (added 8 December 2026, place version 44)
+
+The basketball court now looks like a real Filipino covered court.
+- **Floor:** refinished wood with full basketball lines: maroon keys, free-throw circles, 3-point lines, the center circle with the "HL" logo, and a teal sports surface around it.
+- **Hoops:** padded bases, steel arms, glass backboards, orange rims, white nets and a "24" shot clock on top.
+- **Roof:** a tall blue arched roof with 2 skylights, white steel trusses, 14 blue columns with padding, and 15 hanging LED lights.
+- **Center scoreboard:** a 4-sided "REUNION CUP" scoreboard hangs over the middle.
+- **Seats:** 2 blocks of bleachers (you can sit on the wooden seats), 2 team benches, and an official's table. There's also a ball rack and water jugs.
+- **Banners:** championship and batch banners on both sides, a "HALLWAY LEGENDS COVERED COURT" sign at the entrance and a "WELCOME BACK, BATCHMATES!" banner at the far end.
+- Patintero Dash (lines, join pad, scoreboard) is unchanged.
+- Built by `ServerStorage.MapTools.CourtRedesign`. `undo()` puts the old court back (kept in `ServerStorage.MapBackup.Court_Original`). `run()` builds it again.
+
 ## 6. What comes next (not built yet)
 
 Step 2: hallway tag rounds (timer + scoreboard), Guardian behavior, uniform picking, reading points.
