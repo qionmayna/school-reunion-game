@@ -26,6 +26,12 @@ Added 2026-12-07 (place version 20).
 - Settings: `GROUP_POSES`, `SCENES`, `SHUTTER_SOUND` in LegendsConfig.
 - Only real players are in photos. The pretend "Test Batchmate" figures used for testing in Studio are off (`STUDIO_PHOTO_BUDDIES = 0`), and any old ones are taken out of saved photos when a player joins (place v29).
 
+## Your own avatar in NOW (place v30)
+- The **NOW** picture always shows each player's own Roblox avatar, with their own clothes.
+- The **THEN** picture uses the outfit picked on the Your Look tab: any school uniform **or** the Barong / Filipiniana (one outfit). Tap the chosen outfit again to take it off, and THEN shows your own clothes too.
+- Hair stays on in uniform photos, including 3D (layered) hair.
+- Older photos that were taken with an alumni outfit in NOW keep showing it.
+
 ## Why the photos aren't real screenshots
 Roblox games can't save screenshots. Each photo is saved as a small recipe (who was in it, their uniform, outfit and pose). When someone looks at it, the server rebuilds the people as frozen avatar figures in front of a chalkboard (THEN) or a reunion party wall (NOW), and the screen shows them in a little 3D picture frame (ViewportFrame).
 

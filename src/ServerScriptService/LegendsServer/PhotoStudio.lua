@@ -3,12 +3,14 @@
   ---------------------------------------------------------------
   Turns a saved photo "recipe" into two little 3D scenes that screens can show:
 
-     THEN  - everyone in their school uniform, in front of a chalkboard
-     NOW   - everyone in alumni formal wear, at the reunion party
+     THEN  - everyone in the outfit they picked in the booth, in front of a chalkboard
+     NOW   - everyone as their own avatar, at the reunion party
 
   A recipe looks like:
      { id = "ab12...", t = <time>, ppl = {
-         { u = <UserId>, n = "Name", p = "Wave", th = "BluePolo", nw = "AlumniBarong" }, ... } }
+         { u = <UserId>, n = "Name", p = "Wave", th = "BluePolo", nw = "" }, ... } }
+  An empty outfit ("") means the person's own avatar clothes. (Older photos may
+  still have an alumni outfit in nw; those keep showing it.)
 
   Each person is rebuilt from their Roblox avatar (face, hair, skin), dressed in
   the chosen uniform, bent into the chosen pose and frozen in place (anchored).
@@ -154,16 +156,19 @@ end
 ------------------------------------------------------------------------
 local function buildPerson(person, era)
 	local desc = descriptionFor(person.u):Clone()
-	-- 3D layered clothing would cover the uniform, so it comes off; hair and hats stay
-	local keep = {}
-	for _, acc in ipairs(desc:GetAccessories(true)) do
-		if not acc.IsLayered then table.insert(keep, acc) end
-	end
-	desc:SetAccessories(keep, true)
+	-- no outfit picked ("" or missing) = the player's own avatar clothes, exactly as they are
 	local outfit = Catalog.Get(era == "Then" and person.th or person.nw)
-	desc.Shirt = outfit and outfit.ShirtAssetId or 0
-	desc.Pants = outfit and outfit.PantsAssetId or 0
-	desc.GraphicTShirt = 0
+	if outfit then
+		-- 3D layered clothing would cover the uniform, so it comes off; hair (even 3D hair) and hats stay
+		local keep = {}
+		for _, acc in ipairs(desc:GetAccessories(true)) do
+			if not acc.IsLayered or acc.AccessoryType == Enum.AccessoryType.Hair then table.insert(keep, acc) end
+		end
+		desc:SetAccessories(keep, true)
+		desc.Shirt = outfit.ShirtAssetId or 0
+		desc.Pants = outfit.PantsAssetId or 0
+		desc.GraphicTShirt = 0
+	end
 	local ok, model = pcall(function()
 		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	end)

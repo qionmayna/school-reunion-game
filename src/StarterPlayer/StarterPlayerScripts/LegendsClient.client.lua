@@ -475,12 +475,18 @@ text(header, "THEN & NOW", { Size = UDim2.new(1, -76, 0, 32), Position = UDim2.f
 text(header, "REUNION PHOTOBOOTH", { Size = UDim2.new(1, -76, 0, 14), Position = UDim2.fromOffset(63, 44), TextXAlignment = Enum.TextXAlignment.Left,
 	Font = Enum.Font.GothamMedium, TextColor3 = CREAM, ZIndex = 12 })
 
-local choiceButtons = { th = {}, nw = {}, pose = {}, grp = {}, sc = {} }
-local current = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile", yr = Config.DEFAULT_BATCH_YEAR,
+local choiceButtons = { th = {}, pose = {}, grp = {}, sc = {} }
+local current = { th = Config.THEN_OUTFITS[1], pose = "Smile", yr = Config.DEFAULT_BATCH_YEAR,
 	grp = "None", sc = Config.SCENES[1].Id }
 local yearLabel, yearRows = nil, {}
+local lookHint = nil
 
 local function paintChoices()
+	if lookHint then
+		local th = current.th
+		local thenText = (th == nil or th == "") and "your own clothes" or (OUTFIT_LABELS[th] or th)
+		lookHint.Text = "THEN: " .. thenText .. "  •  NOW: your own avatar\nTap a chosen outfit again to take it off"
+	end
 	for kind, list in pairs(choiceButtons) do
 		for id, b in pairs(list) do
 			local on = current[kind] == id
@@ -539,15 +545,17 @@ local function chip(str, pos, size, onClick)
 	return b
 end
 
-local function section(title, kind, ids, labelOf, perRow)
+-- canDeselect: pressing the chosen chip again turns it off (value "")
+local function section(title, kind, ids, labelOf, perRow, canDeselect)
 	sectionTitle(title)
 	local bw = math.floor((PW - 32 - (perRow - 1) * 6) / perRow)
 	for i, id in ipairs(ids) do
 		local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
 		choiceButtons[kind][id] = chip(labelOf(id), UDim2.fromOffset(16 + col * (bw + 6), y + row * 36), UDim2.fromOffset(bw, 30), function()
-			current[kind] = id
+			local value = (canDeselect and current[kind] == id) and "" or id
+			current[kind] = value
 			paintChoices()
-			ask("BoothChoice", kind, id)
+			ask("BoothChoice", kind, value)
 		end)
 	end
 	y += math.ceil(#ids / perRow) * 36 + 8
@@ -601,9 +609,14 @@ yearBox.Activated:Connect(function()
 	yearList.CanvasPosition = Vector2.new(0, math.max(0, (index - 2) * (ROW_H + 2)))
 end)
 
--- 2-3. Outfits
-section("THEN  •  SCHOOL UNIFORM", "th", Config.THEN_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
-section("NOW  •  ALUMNI OUTFIT", "nw", Config.NOW_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2)
+-- 2-3. THEN outfit: one school uniform OR one alumni outfit, or none (tap again = your own clothes).
+-- The NOW picture is always your own avatar.
+section("THEN  •  SCHOOL UNIFORM", "th", Config.THEN_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2, true)
+section("THEN  •  ALUMNI OUTFIT", "th", Config.NOW_OUTFITS, function(id) return OUTFIT_LABELS[id] or id end, 2, true)
+lookHint = text(page, "", { Size = UDim2.new(1, -32, 0, 30), Position = UDim2.fromOffset(16, y - 4), TextWrapped = true,
+	Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(214, 196, 210), ZIndex = 11 })
+make("UITextSizeConstraint", { MaxTextSize = 13 }, lookHint)
+y += 30
 local lookH = y
 
 -- second page: poses and background

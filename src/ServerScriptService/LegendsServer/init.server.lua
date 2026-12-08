@@ -367,7 +367,7 @@ end
 ------------------------------------------------------------------------
 -- Photobooth
 ------------------------------------------------------------------------
-local choices = {}      -- [player] = { th = outfit, nw = outfit, pose = id }
+local choices = {}      -- [player] = { th = THEN outfit ("" = own clothes), nw = "" (NOW = own avatar), pose = id }
 local boothBusy = false
 local lastShot = 0
 local flashLight = booth:FindFirstChild("Flash") and booth.Flash:FindFirstChild("FlashLight")
@@ -380,7 +380,7 @@ end
 local function getChoice(player)
 	local c = choices[player]
 	if not c then
-		c = { th = Config.THEN_OUTFITS[1], nw = Config.NOW_OUTFITS[1], pose = "Smile", grp = "None", sc = Config.SCENES[1].Id }
+		c = { th = Config.THEN_OUTFITS[1], nw = "", pose = "Smile", grp = "None", sc = Config.SCENES[1].Id }
 		choices[player] = c
 	end
 	if not c.yr then
@@ -486,7 +486,7 @@ local function takePhoto(trigger)
 		local ppl = {}
 		for _, pl in ipairs(people) do
 			local c = getChoice(pl)
-			table.insert(ppl, { u = pl.UserId, n = pl.DisplayName, p = grp or c.pose, th = c.th, nw = c.nw, yr = c.yr })
+			table.insert(ppl, { u = pl.UserId, n = pl.DisplayName, p = grp or c.pose, th = c.th, nw = "", yr = c.yr })   -- NOW = your own avatar
 		end
 		if RunService:IsStudio() then
 			-- pretend batchmates so a group photo can be tested alone
@@ -584,8 +584,8 @@ end
 
 function handlers.BoothChoice(player, kind, value)
 	local c = getChoice(player)
-	if kind == "th" and validChoice(Config.THEN_OUTFITS, value) then c.th = value
-	elseif kind == "nw" and validChoice(Config.NOW_OUTFITS, value) then c.nw = value
+	-- THEN outfit: a school uniform, an alumni outfit, or "" (deselected = your own clothes)
+	if kind == "th" and (value == "" or validChoice(Config.THEN_OUTFITS, value) or validChoice(Config.NOW_OUTFITS, value)) then c.th = value
 	elseif kind == "pose" and type(value) == "string" and Config.GetPose(value) then c.pose = value
 	elseif kind == "grp" and (value == "None" or Config.GetGroupPose(value)) then c.grp = value
 	elseif kind == "sc" and Config.GetScene(value) then c.sc = value
