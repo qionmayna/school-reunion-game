@@ -4,13 +4,13 @@
    - the dance floor tiles change colors in fun patterns
    - the stage lights change colors
    - a "Dances" button shows up when you are on the dance floor or the stage.
-     It opens a list of dances: pick one to dance, "Random" for a surprise,
-     "Stop" to stop. Walking also stops the dance.
+     It opens a list with two tabs, Dances and Poses: pick one, "Random" for a
+     surprise, "Stop" to stop. Walking also stops it.
    - the DJ Batchmate list: press E at the DJ table to pick the party song
      (PartyDJServer plays it for everyone). Picking is locked until you own
      the DJ Pass or have earned enough Legend Titles; the list shows how.
   The dances are Roblox's own emote animations (made by Roblox, so every game
-  may play them). To add one, put its animation id in DANCES below.
+  may play them). To add one, put its animation id in DANCES or POSES below.
   The party music is played by LobbyMusicClient (the "Party" zone), so the
   Music: On / Off button works here too.
 ]]
@@ -43,7 +43,26 @@ local DANCES = {
 	{ "Fast Hands", 10714100539 }, { "Keeping Time", 10714380563 }, { "Twirl", 10714293450 },
 	{ "Swish", 10714349738 }, { "Rock On", 10714403700 }, { "Dolphin Dance", 10714068222 },
 	{ "Baby Dance", 10713983178 }, { "Flowing Breeze", 10714342957 }, { "Quiet Waves", 10714390497 },
+	-- more fun moves (place v48)
+	{ "Monkey", 10714388352 }, { "Zombie", 10714089137 }, { "Jumping Jacks", 10714375667 },
+	{ "Bodybuilder", 10713990381 }, { "Fashionable", 10714091938 }, { "Godlike", 10714347256 },
+	{ "Idol", 10714372526 }, { "Louder", 10714385204 }, { "Stadium", 10714356920 },
+	{ "Celebrate", 10714016223 }, { "Jumping Cheer", 5895324424 }, { "Happy", 10714352626 },
+	{ "Sneaky", 10714358528 }, { "Dizzy", 10714066964 }, { "Applaud", 10713966026 }, { "Tilt", 10714338461 },
 }
+-- Poses and gestures (also Roblox's own emotes). They repeat until you stop or walk.
+local POSES = {
+	{ "Wave", 507770239 }, { "Hello", 10714359093 }, { "High Wave", 10714362852 }, { "Jumping Wave", 10714378156 },
+	{ "Salute", 10714389988 }, { "Curtsy", 10714061912 }, { "Point", 507770453 }, { "Point Out", 10714395441 },
+	{ "Cheer", 507770677 }, { "Laugh", 507770818 }, { "Haha", 10714350889 }, { "Greatest", 10714349037 },
+	{ "Hero Landing", 10714360164 }, { "Power Blast", 10714389396 }, { "Shrug", 10714374484 }, { "Agree", 10713954623 },
+	{ "Disagree", 10714065135 }, { "Confused", 4940561610 }, { "Beckon", 10713984554 }, { "Get Out", 10714345862 },
+	{ "Shy", 10714369325 }, { "Sad", 10714392876 }, { "Cower", 4940563117 }, { "Tantrum", 10714340558 },
+	{ "Bored", 10713992055 }, { "Sleep", 10714360343 }, { "Tree", 10714330764 }, { "Fishing", 10714101749 },
+	{ "Y", 10714164866 }, { "T", 10714347453 },
+}
+local POSE_NAMES = {}
+for _, p in ipairs(POSES) do POSE_NAMES[p[1]] = true end
 -- Older blocky (R6) avatars can only do these three
 local DANCES_R6 = { { "Dance 1", 182435998 }, { "Dance 2", 182491037 }, { "Dance 3", 182491065 } }
 
@@ -128,7 +147,7 @@ outline(button, GOLD, 3)
 new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }, button)
 
 -- the dance list sits on the right side so you can still see yourself dancing
-local MENU_W, MENU_H = 290, 330
+local MENU_W, MENU_H = 290, 380
 local menu = new("Frame", { Name = "DanceMenu", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0),
 	Size = UDim2.fromOffset(MENU_W, MENU_H), BackgroundColor3 = PLUM_DARK, BackgroundTransparency = 0.08, Visible = false }, gui)
 round(menu, 16)
@@ -151,7 +170,19 @@ local function topChip(text, x, color, onClick)
 	return b
 end
 
-local list = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 98), Size = UDim2.new(1, -24, 1, -110), BackgroundTransparency = 1,
+-- Dances / Poses tabs
+local tab = "Dances"
+local tabButtons = {}
+for i, name in ipairs({ "Dances", "Poses" }) do
+	local b = new("TextButton", { Name = name .. "Tab", Position = UDim2.new((i - 1) * 0.5, i == 1 and 16 or 4, 0, 96),
+		Size = UDim2.new(0.5, -20, 0, 30), BackgroundColor3 = CHIP, Font = Enum.Font.GothamBlack, TextScaled = true,
+		TextColor3 = CREAM, Text = name }, menu)
+	round(b, 10)
+	new("UIPadding", { PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7) }, b)
+	tabButtons[name] = b
+end
+
+local list = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 134), Size = UDim2.new(1, -24, 1, -146), BackgroundTransparency = 1,
 	ScrollBarThickness = 6, ScrollBarImageColor3 = GOLD, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	BorderSizePixel = 0 }, menu)
 new("UIGridLayout", { CellSize = UDim2.fromOffset(122, 32), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -168,7 +199,7 @@ local function paint()
 		b.BackgroundColor3 = on and GOLD or CHIP
 		b.TextColor3 = on and PLUM_DARK or CREAM
 	end
-	nowLabel.Text = playingName and ("Dancing: " .. playingName) or ""
+	nowLabel.Text = playingName and ((POSE_NAMES[playingName] and "Posing: " or "Dancing: ") .. playingName) or ""
 	button.Text = playingName and "💃 Dances  •  On" or "💃 Dances"
 end
 
@@ -183,7 +214,8 @@ end
 
 local function currentList()
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	return (hum and hum.RigType == Enum.HumanoidRigType.R6) and DANCES_R6 or DANCES
+	if hum and hum.RigType == Enum.HumanoidRigType.R6 then return DANCES_R6 end
+	return tab == "Poses" and POSES or DANCES
 end
 
 local function playDance(name, id)
@@ -218,7 +250,7 @@ local function buildChips()
 	for _, b in pairs(chips) do b:Destroy() end
 	chips = {}
 	for i, d in ipairs(dances) do
-		local b = new("TextButton", { LayoutOrder = i, BackgroundColor3 = CHIP, Font = Enum.Font.GothamBold, TextScaled = true,
+		local b = new("TextButton", { Name = d[1], LayoutOrder = i, BackgroundColor3 = CHIP, Font = Enum.Font.GothamBold, TextScaled = true,
 			TextColor3 = CREAM, Text = d[1] }, list)
 		round(b, 10)
 		outline(b, Color3.fromRGB(130, 100, 130), 1)
@@ -227,8 +259,22 @@ local function buildChips()
 		b.Activated:Connect(function() playDance(d[1], d[2]) end)
 		chips[d[1]] = b
 	end
-	title.Text = "PICK A DANCE  (" .. #dances .. ")"
+	title.Text = (dances == POSES and "PICK A POSE  (" or "PICK A DANCE  (") .. #dances .. ")"
+	for name, b in pairs(tabButtons) do
+		local on = name == tab
+		b.BackgroundColor3 = on and GOLD or CHIP
+		b.TextColor3 = on and PLUM_DARK or CREAM
+		b.Text = name .. "  " .. (name == "Poses" and #POSES or #DANCES)
+	end
+	list.CanvasPosition = Vector2.zero
 	paint()
+end
+
+for name, b in pairs(tabButtons) do
+	b.Activated:Connect(function()
+		tab = name
+		buildChips()
+	end)
 end
 
 topChip("🎲 Random", 16, Color3.fromRGB(70, 110, 170), function()
