@@ -11,7 +11,7 @@
   CANTEEN QUESTS (they earn Legend Titles, see LegendsConfig):
    - "Order Food" (E) at Ate Nena or Manang Lorna opens the menu
      (CanteenClient). You get the food in your hand.      -> Canteen Suki (5 orders)
-   - Click while holding food to take a bite; 3 bites = eaten. -> Food Tripper (6 different foods)
+   - Press EAT (or click) while holding food: 3 bites, arm to mouth. -> Food Tripper (6 different foods)
    - Finish a meal while sitting at a canteen table.            -> Kain Tayo! (3 meals)
    - "Chat" with the seated batchmates and "Talk" (F) to the ladies. -> Chika Champion (6 people)
   A quest board on the wall behind the counter lists them.
@@ -27,17 +27,18 @@ local function give(player, kind, value)
 	if award then award:Fire(player, kind, value) end
 end
 
--- the canteen menu (Id, name, emoji, and how the food looks in your hand)
+-- the canteen menu: name, picture (a free Creator Store decal), pretend price and
+-- a short description. How each food looks in your hand is in FOOD_BUILDERS below.
 local FOODS = {
-	{ Id = "Pancit",    Name = "Pancit",     Emoji = "🍜", Size = Vector3.new(1.5, 0.35, 1.5), Color = Color3.fromRGB(225, 175, 80),  Shape = "Block" },
-	{ Id = "Adobo",     Name = "Adobo Rice", Emoji = "🍛", Size = Vector3.new(1.4, 0.5, 1.2),  Color = Color3.fromRGB(120, 70, 40),   Shape = "Block" },
-	{ Id = "Turon",     Name = "Turon",      Emoji = "🍌", Size = Vector3.new(1.5, 0.5, 0.5),  Color = Color3.fromRGB(205, 135, 50),  Shape = "Cylinder" },
-	{ Id = "BananaCue", Name = "Banana Cue", Emoji = "🍢", Size = Vector3.new(0.5, 1.5, 0.5),  Color = Color3.fromRGB(175, 100, 40),  Shape = "Block" },
-	{ Id = "Lumpia",    Name = "Lumpia",     Emoji = "🌯", Size = Vector3.new(1.3, 0.4, 0.4),  Color = Color3.fromRGB(225, 165, 75),  Shape = "Cylinder" },
-	{ Id = "Siopao",    Name = "Siopao",     Emoji = "🥟", Size = Vector3.new(1, 1, 1),        Color = Color3.fromRGB(250, 245, 235), Shape = "Ball" },
-	{ Id = "KwekKwek",  Name = "Kwek-Kwek",  Emoji = "🥚", Size = Vector3.new(0.75, 0.75, 0.75), Color = Color3.fromRGB(240, 130, 40), Shape = "Ball" },
-	{ Id = "Fishball",  Name = "Fishball",   Emoji = "🍡", Size = Vector3.new(0.65, 0.65, 0.65), Color = Color3.fromRGB(190, 140, 80), Shape = "Ball" },
-	{ Id = "Palamig",   Name = "Palamig",    Emoji = "🥤", Size = Vector3.new(0.6, 1.1, 0.6),  Color = Color3.fromRGB(225, 185, 125), Shape = "Block" },
+	{ Id = "Pancit",    Name = "Pancit",     Emoji = "🍜", Img = 15726551211,     Price = 35, Desc = "Stir-fried noodles with veggies" },
+	{ Id = "Adobo",     Name = "Adobo Rice", Emoji = "🍛", Img = 14004629099,     Price = 45, Desc = "Classic adobo with steamed rice" },
+	{ Id = "Turon",     Name = "Turon",      Emoji = "🍌", Img = 17748251582,     Price = 15, Desc = "Crispy banana roll with caramel" },
+	{ Id = "BananaCue", Name = "Banana Cue", Emoji = "🍢", Img = 17880177559,     Price = 15, Desc = "Sweet fried saba on a stick" },
+	{ Id = "Lumpia",    Name = "Lumpia",     Emoji = "🌯", Img = 15744572025,     Price = 20, Desc = "Golden spring rolls, 3 pcs" },
+	{ Id = "Siopao",    Name = "Siopao",     Emoji = "🥟", Img = 17880169930,     Price = 30, Desc = "Soft steamed bun with asado" },
+	{ Id = "KwekKwek",  Name = "Kwek-Kwek",  Emoji = "🥚", Img = 14317811072,     Price = 20, Desc = "Orange battered quail eggs" },
+	{ Id = "Fishball",  Name = "Fishball",   Emoji = "🍡", Img = 104772278123338, Price = 10, Desc = "Street-style, with sweet sauce" },
+	{ Id = "Palamig",   Name = "Palamig",    Emoji = "🥤", Img = 135137494207449, Price = 15, Desc = "Ice-cold sago't gulaman" },
 }
 local BITES = 3
 local ORDER_COOLDOWN = 3
@@ -48,11 +49,14 @@ remotes.Name = "Canteen"
 local openMenu = Instance.new("RemoteEvent"); openMenu.Name = "OpenMenu"; openMenu.Parent = remotes
 local orderEvent = Instance.new("RemoteEvent"); orderEvent.Name = "Order"; orderEvent.Parent = remotes
 local toast = Instance.new("RemoteEvent"); toast.Name = "Toast"; toast.Parent = remotes
+local eatEvent = Instance.new("RemoteEvent"); eatEvent.Name = "Eat"; eatEvent.Parent = remotes
 local menuValue = Instance.new("StringValue"); menuValue.Name = "Menu"; menuValue.Parent = remotes
 do
 	local list = {}
-	for _, f in ipairs(FOODS) do table.insert(list, f.Id .. "|" .. f.Name .. "|" .. f.Emoji) end
-	menuValue.Value = table.concat(list, ";")
+	for _, f in ipairs(FOODS) do
+		table.insert(list, { Id = f.Id, Name = f.Name, Emoji = f.Emoji, Img = f.Img, Price = f.Price, Desc = f.Desc })
+	end
+	menuValue.Value = game:GetService("HttpService"):JSONEncode(list)
 end
 remotes.Parent = ReplicatedStorage
 
@@ -430,84 +434,386 @@ local function nearCounter(player)
 	return false
 end
 
+local startEating -- defined below (Eating)
+
+-- Food models -----------------------------------------------------------------
+-- Each food is built from many small parts (plate, rice, meat, noodles, sauce...)
+-- so it looks like its menu photo. They are welded to an invisible Handle that
+-- sits in your hand. +Y is up. A part with "bite = n" disappears after bite n,
+-- "shrink" parts get smaller each bite, and the drink level goes down.
+local UP = CFrame.Angles(0, 0, math.rad(90)) -- stands a cylinder upright
+local TAU = math.pi * 2
+
+local function vary(c, amount, r)
+	local k = 1 + r:NextNumber(-amount, amount)
+	return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
+end
+
+local function plate(add, d)
+	add({ name = "Plate", shape = "Cylinder", size = Vector3.new(0.06, d, d), cf = CFrame.new(0, 0, 0) * UP, color = Color3.fromRGB(250, 250, 247) })
+	add({ name = "PlateRim", shape = "Cylinder", size = Vector3.new(0.05, d + 0.08, d + 0.08), cf = CFrame.new(0, -0.012, 0) * UP, color = Color3.fromRGB(70, 110, 190) })
+end
+
+local function stick(add, height)
+	add({ name = "Stick", shape = "Cylinder", size = Vector3.new(height, 0.05, 0.05), cf = CFrame.new(0, height / 2 - 0.3, 0) * UP, color = Color3.fromRGB(215, 190, 140), mat = Enum.Material.Wood })
+end
+
+local FOOD_BUILDERS = {}
+
+FOOD_BUILDERS.Pancit = function(add, r)
+	plate(add, 1.3)
+	-- golden noodles in 3 layers, eaten from the top
+	for i = 1, 42 do
+		local layer = (i - 1) % 3 + 1
+		local a, rad = r:NextNumber(0, TAU), r:NextNumber(0, 0.2 + layer * 0.08)
+		local y = 0.05 + (3 - layer) * 0.06 + r:NextNumber(0, 0.04)
+		add({ name = "Noodle", shape = "Cylinder", size = Vector3.new(r:NextNumber(0.4, 0.6), 0.045, 0.045),
+			cf = CFrame.new(math.cos(a) * rad, y, math.sin(a) * rad) * CFrame.Angles(0, r:NextNumber(0, TAU), r:NextNumber(-0.25, 0.25)),
+			color = vary(Color3.fromRGB(226, 178, 92), 0.08, r), bite = layer })
+	end
+	-- carrots, cabbage and chicken bits on top
+	for i = 1, 14 do
+		local layer = (i - 1) % 2 + 1
+		local a, rad = r:NextNumber(0, TAU), r:NextNumber(0, 0.38)
+		local kind = i % 3
+		local color = kind == 0 and Color3.fromRGB(240, 120, 40) or kind == 1 and Color3.fromRGB(120, 185, 70) or Color3.fromRGB(205, 160, 110)
+		local size = kind == 0 and Vector3.new(0.22, 0.04, 0.04) or kind == 1 and Vector3.new(0.16, 0.03, 0.12) or Vector3.new(0.1, 0.08, 0.1)
+		add({ name = "Topping", size = size, cf = CFrame.new(math.cos(a) * rad, 0.2 + (2 - layer) * 0.05, math.sin(a) * rad) * CFrame.Angles(0, r:NextNumber(0, TAU), 0),
+			color = color, bite = layer })
+	end
+	-- calamansi halves on the side
+	for _, z in ipairs({ -0.08, 0.1 }) do
+		add({ name = "Calamansi", shape = "Ball", size = Vector3.new(0.16, 0.12, 0.16), cf = CFrame.new(0.5, 0.06, z), color = Color3.fromRGB(110, 170, 50) })
+	end
+end
+
+FOOD_BUILDERS.Adobo = function(add, r)
+	plate(add, 1.3)
+	-- a mound of steamed rice
+	add({ name = "Rice", shape = "Ball", size = Vector3.new(0.62, 0.36, 0.62), cf = CFrame.new(-0.24, 0.13, 0), color = Color3.fromRGB(252, 250, 244), mat = Enum.Material.Sand, shrink = true })
+	for i = 1, 6 do
+		local a = r:NextNumber(0, TAU)
+		add({ name = "Onion", size = Vector3.new(0.05, 0.02, 0.05), cf = CFrame.new(-0.24 + math.cos(a) * 0.12, 0.31, math.sin(a) * 0.12), color = Color3.fromRGB(90, 170, 70), bite = 1 })
+	end
+	-- glossy adobo sauce and pork/chicken pieces
+	add({ name = "Sauce", shape = "Cylinder", size = Vector3.new(0.02, 0.62, 0.62), cf = CFrame.new(0.24, 0.04, 0) * UP, color = Color3.fromRGB(55, 28, 12), refl = 0.15 })
+	for i = 1, 6 do
+		local a = (i / 6) * TAU + r:NextNumber(-0.3, 0.3)
+		add({ name = "Adobo", size = Vector3.new(0.2, 0.15, 0.17), cf = CFrame.new(0.24 + math.cos(a) * 0.15, 0.11 + (i % 2) * 0.05, math.sin(a) * 0.17) * CFrame.Angles(r:NextNumber(-0.3, 0.3), r:NextNumber(0, TAU), r:NextNumber(-0.3, 0.3)),
+			color = vary(Color3.fromRGB(85, 42, 20), 0.12, r), refl = 0.12, bite = (i - 1) % 3 + 1 })
+	end
+	-- half a boiled egg and a bay leaf
+	add({ name = "EggWhite", shape = "Ball", size = Vector3.new(0.26, 0.14, 0.2), cf = CFrame.new(0.05, 0.08, 0.38), color = Color3.fromRGB(245, 240, 225), bite = 2 })
+	add({ name = "EggYolk", shape = "Ball", size = Vector3.new(0.13, 0.08, 0.11), cf = CFrame.new(0.05, 0.12, 0.38), color = Color3.fromRGB(245, 185, 40), bite = 2 })
+	add({ name = "BayLeaf", size = Vector3.new(0.24, 0.015, 0.09), cf = CFrame.new(0.3, 0.22, -0.05) * CFrame.Angles(0, 0.6, 0.15), color = Color3.fromRGB(110, 120, 50), bite = 1 })
+end
+
+FOOD_BUILDERS.Turon = function(add, r)
+	add({ name = "Paper", size = Vector3.new(1.05, 0.02, 0.75), cf = CFrame.new(0, 0, 0), color = Color3.fromRGB(245, 240, 225) })
+	-- two crispy rolls with shiny caramel, eaten from one end
+	for _, z in ipairs({ -0.16, 0.16 }) do
+		for seg = 1, 3 do
+			add({ name = "Roll", shape = "Cylinder", size = Vector3.new(0.3, 0.26, 0.26), cf = CFrame.new(0.3 - (seg - 1) * 0.3, 0.14, z),
+				color = vary(Color3.fromRGB(200, 128, 48), 0.06, r), refl = 0.25, bite = seg })
+		end
+		for i = 1, 4 do
+			add({ name = "Caramel", shape = "Ball", size = Vector3.new(0.09, 0.05, 0.09), cf = CFrame.new(r:NextNumber(-0.4, 0.4), 0.27, z + r:NextNumber(-0.05, 0.05)),
+				color = Color3.fromRGB(150, 75, 20), refl = 0.35, bite = 1 })
+		end
+	end
+end
+
+FOOD_BUILDERS.BananaCue = function(add, r)
+	stick(add, 1.7)
+	-- three caramelized saba bananas on a stick, the top one goes first
+	for i = 1, 3 do
+		local y = 1.12 - (i - 1) * 0.4
+		add({ name = "Banana", shape = "Ball", size = Vector3.new(0.3, 0.42, 0.26), cf = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, 0.15 * (i % 2 == 0 and 1 or -1)),
+			color = vary(Color3.fromRGB(170, 95, 32), 0.06, r), refl = 0.3, bite = i })
+		for k = 1, 3 do
+			add({ name = "Sugar", shape = "Ball", size = Vector3.new(0.06, 0.06, 0.06), cf = CFrame.new(r:NextNumber(-0.12, 0.12), y + r:NextNumber(-0.12, 0.15), -0.12),
+				color = Color3.fromRGB(230, 170, 80), refl = 0.4, bite = i })
+		end
+	end
+end
+
+FOOD_BUILDERS.Lumpia = function(add, r)
+	plate(add, 1.15)
+	-- three golden spring rolls, one per bite
+	for i = 1, 3 do
+		local z = -0.27 + (i - 1) * 0.24
+		local cf = CFrame.new(-0.05, 0.12, z) * CFrame.Angles(0, r:NextNumber(-0.1, 0.1), 0)
+		add({ name = "Roll", shape = "Cylinder", size = Vector3.new(0.78, 0.19, 0.19), cf = cf, color = vary(Color3.fromRGB(218, 152, 62), 0.05, r), mat = Enum.Material.Sand, bite = 4 - i })
+		for _, x in ipairs({ -0.4, 0.4 }) do
+			add({ name = "RollEnd", shape = "Cylinder", size = Vector3.new(0.04, 0.16, 0.16), cf = cf * CFrame.new(x, 0, 0), color = Color3.fromRGB(175, 105, 35), bite = 4 - i })
+		end
+	end
+	-- sweet chili dip
+	add({ name = "DipBowl", shape = "Cylinder", size = Vector3.new(0.12, 0.34, 0.34), cf = CFrame.new(0.4, 0.07, 0.38) * UP, color = Color3.fromRGB(245, 245, 245) })
+	add({ name = "Dip", shape = "Cylinder", size = Vector3.new(0.02, 0.27, 0.27), cf = CFrame.new(0.4, 0.13, 0.38) * UP, color = Color3.fromRGB(210, 60, 40), refl = 0.2 })
+end
+
+FOOD_BUILDERS.Siopao = function(add, r)
+	add({ name = "Paper", size = Vector3.new(0.8, 0.02, 0.8), cf = CFrame.new(0, 0, 0), color = Color3.fromRGB(245, 240, 225) })
+	-- the asado filling shows when you bite into the bun
+	add({ name = "Filling", shape = "Ball", size = Vector3.new(0.42, 0.28, 0.42), cf = CFrame.new(0, 0.26, 0), color = Color3.fromRGB(150, 60, 35), bite = 3 })
+	add({ name = "Bun", shape = "Ball", size = Vector3.new(0.86, 0.6, 0.86), cf = CFrame.new(0, 0.28, 0), color = Color3.fromRGB(252, 247, 236), shrink = true, bite = 3 })
+	add({ name = "RedDot", shape = "Cylinder", size = Vector3.new(0.02, 0.12, 0.12), cf = CFrame.new(0, 0.585, 0) * UP, color = Color3.fromRGB(220, 40, 50), bite = 1 })
+end
+
+FOOD_BUILDERS.KwekKwek = function(add, r)
+	-- a paper cup of orange battered quail eggs
+	add({ name = "Cup", shape = "Cylinder", size = Vector3.new(0.45, 0.55, 0.55), cf = CFrame.new(0, 0.1, 0) * UP, color = Color3.fromRGB(250, 250, 250) })
+	add({ name = "CupStripe", shape = "Cylinder", size = Vector3.new(0.1, 0.565, 0.565), cf = CFrame.new(0, 0.18, 0) * UP, color = Color3.fromRGB(220, 50, 60) })
+	for i = 1, 6 do
+		local a = (i / 6) * TAU
+		local rad = i <= 4 and 0.13 or 0.03
+		add({ name = "Egg", shape = "Ball", size = Vector3.new(0.24, 0.2, 0.22), cf = CFrame.new(math.cos(a) * rad, 0.38 + (i > 4 and 0.12 or 0), math.sin(a) * rad),
+			color = vary(Color3.fromRGB(245, 122, 30), 0.06, r), mat = Enum.Material.Sand, bite = 3 - math.floor((i - 1) / 2) })
+	end
+	for _, x in ipairs({ -0.08, 0.1 }) do
+		add({ name = "Skewer", shape = "Cylinder", size = Vector3.new(0.7, 0.03, 0.03), cf = CFrame.new(x, 0.5, 0.05) * UP * CFrame.Angles(0.2 * x * 10, 0, 0), color = Color3.fromRGB(215, 190, 140) })
+	end
+end
+
+FOOD_BUILDERS.Fishball = function(add, r)
+	stick(add, 1.6)
+	-- five fishballs with sweet brown sauce, two go per bite
+	for i = 1, 5 do
+		add({ name = "Fishball", shape = "Ball", size = Vector3.new(0.25, 0.25, 0.25), cf = CFrame.new(0, 1.12 - (i - 1) * 0.23, 0),
+			color = vary(Color3.fromRGB(205, 155, 85), 0.07, r), mat = Enum.Material.Sand, bite = math.min(3, math.floor((i - 1) / 2) + 1) })
+		add({ name = "Sauce", shape = "Ball", size = Vector3.new(0.1, 0.07, 0.08), cf = CFrame.new(r:NextNumber(-0.06, 0.06), 1.2 - (i - 1) * 0.23, -0.1),
+			color = Color3.fromRGB(110, 50, 25), refl = 0.3, bite = math.min(3, math.floor((i - 1) / 2) + 1) })
+	end
+end
+
+FOOD_BUILDERS.Palamig = function(add, r)
+	-- a clear cup of sago't gulaman with a straw; the drink goes down each sip
+	add({ name = "Cup", shape = "Cylinder", size = Vector3.new(1.0, 0.52, 0.52), cf = CFrame.new(0, 0.42, 0) * UP, color = Color3.fromRGB(240, 248, 255), t = 0.7 })
+	add({ name = "Liquid", shape = "Cylinder", size = Vector3.new(0.84, 0.47, 0.47), cf = CFrame.new(0, 0.36, 0) * UP, color = Color3.fromRGB(165, 105, 45), t = 0.15, drink = true })
+	for i = 1, 8 do
+		local a, rad = r:NextNumber(0, TAU), r:NextNumber(0.05, 0.17)
+		add({ name = "Sago", shape = "Ball", size = Vector3.new(0.09, 0.09, 0.09), cf = CFrame.new(math.cos(a) * rad, r:NextNumber(0.0, 0.2), math.sin(a) * rad), color = Color3.fromRGB(40, 30, 30), refl = 0.2 })
+	end
+	for i = 1, 5 do
+		local a, rad = r:NextNumber(0, TAU), r:NextNumber(0.05, 0.16)
+		add({ name = "Gulaman", size = Vector3.new(0.1, 0.1, 0.1), cf = CFrame.new(math.cos(a) * rad, r:NextNumber(0.1, 0.35), math.sin(a) * rad) * CFrame.Angles(r:NextNumber(0, TAU), r:NextNumber(0, TAU), 0),
+			color = (i % 2 == 0) and Color3.fromRGB(200, 50, 60) or Color3.fromRGB(90, 170, 90), t = 0.2 })
+	end
+	add({ name = "Lid", shape = "Ball", size = Vector3.new(0.54, 0.2, 0.54), cf = CFrame.new(0, 0.92, 0), color = Color3.fromRGB(240, 248, 255), t = 0.65 })
+	add({ name = "Straw", shape = "Cylinder", size = Vector3.new(1.1, 0.07, 0.07), cf = CFrame.new(0.06, 1.0, 0) * UP * CFrame.Angles(0.15, 0, 0), color = Color3.fromRGB(230, 60, 70) })
+end
+
+local STICK_FOODS = { BananaCue = true, Fishball = true }
+
 local function makeFoodTool(player, food)
 	local tool = Instance.new("Tool")
 	tool.Name = food.Name
-	tool.ToolTip = "Click to eat!"
+	tool.ToolTip = "Press EAT (or click) to eat!"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 	tool:SetAttribute("CanteenFood", food.Id)
 	tool:SetAttribute("Bites", BITES)
-	tool.GripPos = Vector3.new(0, 0, -0.2)
+	-- dishes sit on top of the hand; sticks are held at the bottom
+	tool.GripPos = STICK_FOODS[food.Id] and Vector3.new(0, 0, 0) or Vector3.new(0, -0.12, 0)
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = food.Size
-	handle.Color = food.Color
-	handle.Material = Enum.Material.SmoothPlastic
-	handle.Shape = Enum.PartType[food.Shape]
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.Transparency = 1
 	handle.CanCollide = false
+	handle.CanQuery = false
 	handle.Massless = true
 	handle.Parent = tool
-	-- a little plate or cup under the food
-	if food.Id == "Pancit" or food.Id == "Adobo" then
-		local plate = Instance.new("Part")
-		plate.Name = "Plate"
-		plate.Shape = Enum.PartType.Cylinder
-		plate.Size = Vector3.new(0.12, 2, 2)
-		plate.Color = Color3.fromRGB(250, 250, 250)
-		plate.CanCollide = false
-		plate.Massless = true
-		plate.CFrame = handle.CFrame * CFrame.new(0, -food.Size.Y / 2 - 0.06, 0) * CFrame.Angles(0, 0, math.rad(90))
-		plate.Parent = tool
-		weld(handle, plate)
-	elseif food.Id == "BananaCue" or food.Id == "Fishball" or food.Id == "KwekKwek" then
-		local stick = Instance.new("Part")
-		stick.Name = "Stick"
-		stick.Size = Vector3.new(0.08, 2, 0.08)
-		stick.Color = Color3.fromRGB(215, 190, 140)
-		stick.CanCollide = false
-		stick.Massless = true
-		stick.CFrame = handle.CFrame * CFrame.new(0, 0.4, 0)
-		stick.Parent = tool
-		weld(handle, stick)
-	elseif food.Id == "Palamig" then
-		handle.Transparency = 0.25
-		local straw = Instance.new("Part")
-		straw.Name = "Straw"
-		straw.Size = Vector3.new(0.1, 0.8, 0.1)
-		straw.Color = Color3.fromRGB(230, 60, 70)
-		straw.CanCollide = false
-		straw.Massless = true
-		straw.CFrame = handle.CFrame * CFrame.new(0.1, 0.8, 0)
-		straw.Parent = tool
-		weld(handle, straw)
-	end
 
-	local busy = false
-	tool.Activated:Connect(function()
-		if busy then return end
-		busy = true
-		local left = (tool:GetAttribute("Bites") or 1) - 1
-		tool:SetAttribute("Bites", left)
-		if left > 0 then
-			handle.Size = handle.Size * 0.78
-			task.wait(0.6)
-			busy = false
-			return
-		end
-		-- finished eating!
-		local char = player.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		local seated = hum and hum.SeatPart and hum.SeatPart:IsDescendantOf(tables)
-		give(player, "Foods", food.Id)
-		if seated then give(player, "TableMeals", 1) end
-		toast:FireClient(player, seated and ("Busog! You finished your " .. food.Name .. " at the table. 😋")
-			or ("Busog! You finished your " .. food.Name .. ". Sit at a table next time for Kain Tayo!"))
-		tool:Destroy()
-	end)
+	-- smaller avatars get a smaller plate
+	local char = player.Character
+	local s = 1
+	if char then
+		local ok, size = pcall(function() return char:GetExtentsSize() end)
+		if ok then s = math.clamp(size.Y / 5.2, 0.6, 1.1) end
+	end
+	tool:SetAttribute("FoodScale", s)
+
+	local function add(info)
+		local p = Instance.new("Part")
+		p.Name = info.name or "Piece"
+		p.Shape = Enum.PartType[info.shape or "Block"]
+		p.Size = info.size * s
+		p.Color = info.color
+		p.Material = info.mat or Enum.Material.SmoothPlastic
+		p.Transparency = info.t or 0
+		p.Reflectance = info.refl or 0
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.Massless = true
+		p.CastShadow = false
+		local cf = info.cf or CFrame.new()
+		cf = CFrame.new(cf.Position * s) * cf.Rotation
+		p.CFrame = handle.CFrame * cf
+		local w = Instance.new("Weld")
+		w.Part0 = handle
+		w.Part1 = p
+		w.C0 = cf
+		w.Parent = p
+		if info.bite then p:SetAttribute("GoneAfterBite", info.bite) end
+		if info.shrink then p:SetAttribute("Shrink", true) end
+		if info.drink then p:SetAttribute("Drink", true) end
+		p.Parent = tool
+		return p
+	end
+	local build = FOOD_BUILDERS[food.Id]
+	if build then build(add, Random.new(#food.Id * 7919)) end
+
+	-- one click (or the Eat button) eats the whole thing
+	tool.Activated:Connect(function() startEating(player, tool) end)
 	return tool
 end
+
+-- what happens to the food after each bite
+local function takeBite(tool, bite)
+	for _, p in ipairs(tool:GetChildren()) do
+		if p:IsA("BasePart") and p.Name ~= "Handle" then
+			local gone = p:GetAttribute("GoneAfterBite")
+			if gone and bite >= gone then
+				p.Transparency = 1
+			elseif p:GetAttribute("Shrink") then
+				local w = p:FindFirstChildOfClass("Weld")
+				local bottom = w and (w.C0.Position.Y - p.Size.Y / 2)
+				p.Size = p.Size * 0.78
+				if w then w.C0 = CFrame.new(w.C0.Position.X, bottom + p.Size.Y / 2, w.C0.Position.Z) * w.C0.Rotation end
+			elseif p:GetAttribute("Drink") then
+				-- an upright cylinder: its height is Size.X; keep the bottom in place
+				local w = p:FindFirstChildOfClass("Weld")
+				local h = p.Size.X
+				local newH = bite >= BITES and 0.02 or h * 0.6
+				p.Size = Vector3.new(newH, p.Size.Y, p.Size.Z)
+				if w then
+					local pos = w.C0.Position
+					w.C0 = CFrame.new(pos.X, pos.Y - h / 2 + newH / 2, pos.Z) * w.C0.Rotation
+				end
+				if bite >= BITES then p.Transparency = 1 end
+			end
+		end
+	end
+end
+
+-- Eating ---------------------------------------------------------------------
+-- For each bite the right hand brings the food up to the mouth. This uses an
+-- IKControl (Roblox's built-in arm reaching), which works on R15 and R6 avatars of
+-- any size, and everyone nearby sees it too.
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local function mouthTarget(char, s)
+	local head = char:FindFirstChild("Head")
+	if not head then return nil end
+	local a = head:FindFirstChild("CanteenMouth") or Instance.new("Attachment")
+	a.Name = "CanteenMouth"
+	-- just under the chin and a little in front, so the food reaches the mouth
+	a.Position = Vector3.new(0.05 * s, -head.Size.Y * 0.45, -head.Size.Z * 0.5 - 0.3 * s)
+	a.Parent = head
+	return a
+end
+
+local function makeEatIK(char, hum, s)
+	local upper = char:FindFirstChild("RightUpperArm") or char:FindFirstChild("Right Arm")
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local grip = hand and hand:FindFirstChild("RightGripAttachment")
+	local target = mouthTarget(char, s)
+	if not (upper and grip and target) then return nil end
+	local old = hum:FindFirstChild("CanteenEatIK")
+	if old then old:Destroy() end
+	local ik = Instance.new("IKControl")
+	ik.Name = "CanteenEatIK"
+	ik.Type = Enum.IKControlType.Position
+	ik.ChainRoot = upper
+	ik.EndEffector = grip
+	ik.Target = target
+	ik.Weight = 0
+	ik.SmoothTime = 0.05
+	ik.Priority = 5
+	ik.Parent = hum
+	return ik
+end
+
+-- crumbs (or drops for drinks) at the mouth for each bite
+local function crumbs(char, food)
+	local head = char:FindFirstChild("Head")
+	local a = head and head:FindFirstChild("CanteenMouth")
+	if not a then return end
+	local e = a:FindFirstChild("Crumbs")
+	if not e then
+		e = Instance.new("ParticleEmitter")
+		e.Name = "Crumbs"
+		e.Enabled = false
+		e.Lifetime = NumberRange.new(0.4, 0.7)
+		e.Speed = NumberRange.new(1.5, 3)
+		e.SpreadAngle = Vector2.new(60, 60)
+		e.Acceleration = Vector3.new(0, -12, 0)
+		e.Size = NumberSequence.new(0.08)
+		e.Parent = a
+	end
+	e.Color = ColorSequence.new(food.Id == "Palamig" and Color3.fromRGB(165, 105, 45) or Color3.fromRGB(225, 170, 90))
+	e:Emit(6)
+end
+
+local eating = {}
+function startEating(player, tool)
+	if eating[player] or not tool.Parent or tool.Parent ~= player.Character then return end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local food = getFood(tool:GetAttribute("CanteenFood"))
+	if not (hum and food) then return end
+	eating[player] = true
+	tool:SetAttribute("Eating", true)
+	local ik = makeEatIK(char, hum, tool:GetAttribute("FoodScale") or 1)
+	-- while the hand is up, turn the food in the hand so the plate or cup stays level
+	local baseGrip = tool.Grip
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local gripAtt = ik and ik.EndEffector
+	local level = ik and root and gripAtt and RunService.Heartbeat:Connect(function()
+		if not (ik.Parent and gripAtt.Parent and tool.Parent) then return end
+		local g = gripAtt.WorldCFrame
+		local want = CFrame.new(g.Position) * root.CFrame.Rotation * baseGrip:Inverse()
+		tool.Grip = baseGrip:Lerp(want:Inverse() * g, ik.Weight)
+	end)
+	for bite = 1, BITES do
+		if tool.Parent ~= char then break end
+		if ik then TweenService:Create(ik, TweenInfo.new(0.35, Enum.EasingStyle.Sine), { Weight = 1 }):Play() end
+		task.wait(0.5)
+		takeBite(tool, bite)
+		crumbs(char, food)
+		tool:SetAttribute("Bites", BITES - bite)
+		task.wait(0.35)
+		if ik then TweenService:Create(ik, TweenInfo.new(0.35, Enum.EasingStyle.Sine), { Weight = 0 }):Play() end
+		task.wait(0.55)
+	end
+	if level then level:Disconnect() end
+	if tool.Parent then tool.Grip = baseGrip end
+	if ik then ik:Destroy() end
+	eating[player] = nil
+	if tool.Parent ~= char then
+		-- put away before finishing: keep the food for later
+		if tool.Parent then tool:SetAttribute("Eating", false) end
+		return
+	end
+	-- finished eating!
+	local seated = hum.SeatPart and hum.SeatPart:IsDescendantOf(tables)
+	give(player, "Foods", food.Id)
+	if seated then give(player, "TableMeals", 1) end
+	toast:FireClient(player, seated and ("Busog! You finished your " .. food.Name .. " at the table. 😋")
+		or ("Busog! You finished your " .. food.Name .. ". Sit at a table next time for Kain Tayo!"))
+	tool:Destroy()
+end
+
+eatEvent.OnServerEvent:Connect(function(player)
+	local char = player.Character
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	if tool and tool:GetAttribute("CanteenFood") then startEating(player, tool) end
+end)
+Players.PlayerRemoving:Connect(function(player) eating[player] = nil end)
 
 local lastOrder = {}
 orderEvent.OnServerEvent:Connect(function(player, foodId, ladyName)
@@ -544,7 +850,7 @@ orderEvent.OnServerEvent:Connect(function(player, foodId, ladyName)
 	give(player, "FoodOrders", 1)
 	local bubble = (typeof(ladyName) == "string" and ladyBubbles[ladyName]) or ladyBubbles[LADIES[1].Name]
 	say(bubble, "Here's your " .. food.Name .. "! Enjoy, " .. player.DisplayName .. "!", 4)
-	toast:FireClient(player, food.Emoji .. " " .. food.Name .. " is in your hand. Click 3 times to eat!")
+	toast:FireClient(player, food.Emoji .. " " .. food.Name .. " is in your hand. Press EAT (or click) to eat it!")
 end)
 
 Players.PlayerRemoving:Connect(function(player) lastOrder[player] = nil end)

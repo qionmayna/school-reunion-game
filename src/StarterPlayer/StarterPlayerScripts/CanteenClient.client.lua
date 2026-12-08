@@ -1,136 +1,224 @@
 --[[
   CanteenClient  (LocalScript in StarterPlayerScripts)
   The canteen food menu. It opens when you press E ("Order Food") at
-  Ate Nena or Manang Lorna. Pick a food and it goes into your hand.
-  Click while holding it to take a bite (3 bites = eaten).
+  Ate Nena or Manang Lorna. Each food has a real photo, a price and a short
+  description. Pick one and it goes into your hand.
+  While you hold canteen food, a big EAT button shows. Press it (or click)
+  and your character eats it in 3 bites.
   It also shows small messages ("toasts") from CanteenNPCServer.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Canteen")
 local openMenu = remotes:WaitForChild("OpenMenu")
 local orderEvent = remotes:WaitForChild("Order")
 local toastEvent = remotes:WaitForChild("Toast")
+local eatEvent = remotes:WaitForChild("Eat")
 local menuValue = remotes:WaitForChild("Menu")
 
 local COUNTER = Vector3.new(-65, 3, 0)
 local CLOSE_DISTANCE = 22
 
+-- colors
+local CREAM = Color3.fromRGB(255, 250, 240)
+local MAROON = Color3.fromRGB(128, 28, 40)
+local GOLD = Color3.fromRGB(245, 190, 60)
+local INK = Color3.fromRGB(45, 35, 30)
+local SOFT = Color3.fromRGB(120, 105, 95)
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "CanteenMenu"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
+local function corner(obj, r)
+	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = obj
+end
+local function text(parent, props)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.TextColor3 = INK
+	l.Font = Enum.Font.GothamBold
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	for k, v in pairs(props) do l[k] = v end
+	l.Parent = parent
+	return l
+end
+
 -- Menu panel --------------------------------------------------------------
+local CARD_W, CARD_H, GAP = 160, 188, 10
+local PANEL_W = CARD_W * 3 + GAP * 2 + 32
+local PANEL_H = 86 + CARD_H * 3 + GAP * 2 + 46
+
 local panel = Instance.new("Frame")
 panel.Name = "Menu"
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
-panel.Size = UDim2.fromOffset(380, 390)
-panel.BackgroundColor3 = Color3.fromRGB(255, 244, 220)
+panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
+panel.BackgroundColor3 = CREAM
 panel.Visible = false
 panel.Parent = gui
+corner(panel, 18)
 do
-	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 16); c.Parent = panel
-	local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(150, 90, 40); s.Thickness = 3; s.Parent = panel
+	local s = Instance.new("UIStroke"); s.Color = MAROON; s.Thickness = 3; s.Parent = panel
 end
+-- shrink to fit small screens (phones)
+local scale = Instance.new("UIScale"); scale.Parent = panel
+local function fit()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local vp = cam.ViewportSize
+	scale.Scale = math.min(1, (vp.Y - 60) / PANEL_H, (vp.X - 20) / PANEL_W)
+end
+fit()
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
-local title = Instance.new("TextLabel")
-title.BackgroundTransparency = 1
-title.Position = UDim2.fromOffset(0, 10)
-title.Size = UDim2.new(1, 0, 0, 34)
-title.Font = Enum.Font.FredokaOne
-title.TextSize = 28
-title.TextColor3 = Color3.fromRGB(150, 70, 30)
-title.Text = "🍽 Canteen Menu"
-title.Parent = panel
-
-local sub = Instance.new("TextLabel")
-sub.BackgroundTransparency = 1
-sub.Position = UDim2.fromOffset(0, 44)
-sub.Size = UDim2.new(1, 0, 0, 20)
-sub.Font = Enum.Font.GothamMedium
-sub.TextSize = 14
-sub.TextColor3 = Color3.fromRGB(110, 80, 60)
-sub.Text = "Pick one! It's free for batchmates :)"
-sub.Parent = panel
+-- header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 70)
+header.BackgroundColor3 = MAROON
+header.Parent = panel
+corner(header, 18)
+do -- square off the bottom corners of the header
+	local fill = Instance.new("Frame")
+	fill.BackgroundColor3 = MAROON
+	fill.BorderSizePixel = 0
+	fill.Position = UDim2.new(0, 0, 1, -18)
+	fill.Size = UDim2.new(1, 0, 0, 18)
+	fill.Parent = header
+	local stripe = Instance.new("Frame")
+	stripe.BackgroundColor3 = GOLD
+	stripe.BorderSizePixel = 0
+	stripe.Position = UDim2.new(0, 0, 1, 0)
+	stripe.Size = UDim2.new(1, 0, 0, 4)
+	stripe.Parent = header
+end
+local title = text(header, {
+	Position = UDim2.fromOffset(20, 10), Size = UDim2.new(1, -80, 0, 32),
+	Font = Enum.Font.FredokaOne, TextSize = 28, TextColor3 = Color3.new(1, 1, 1),
+	Text = "HALLWAY LEGENDS CANTEEN",
+})
+local sub = text(header, {
+	Position = UDim2.fromOffset(20, 42), Size = UDim2.new(1, -80, 0, 18),
+	Font = Enum.Font.GothamMedium, TextSize = 14, TextColor3 = Color3.fromRGB(255, 225, 190),
+	Text = "Served by Ate Nena  •  Fresh today",
+})
 
 local close = Instance.new("TextButton")
 close.Name = "Close"
-close.AnchorPoint = Vector2.new(1, 0)
-close.Position = UDim2.new(1, -10, 0, 10)
-close.Size = UDim2.fromOffset(34, 34)
-close.BackgroundColor3 = Color3.fromRGB(220, 90, 80)
-close.Font = Enum.Font.FredokaOne
-close.TextSize = 20
-close.TextColor3 = Color3.new(1, 1, 1)
+close.AnchorPoint = Vector2.new(1, 0.5)
+close.Position = UDim2.new(1, -16, 0, 35)
+close.Size = UDim2.fromOffset(36, 36)
+close.BackgroundColor3 = Color3.new(1, 1, 1)
+close.BackgroundTransparency = 0.1
+close.Font = Enum.Font.GothamBold
+close.TextSize = 18
+close.TextColor3 = MAROON
 close.Text = "X"
-close.Parent = panel
-do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = close end
+close.Parent = header
+corner(close, 18)
 
 local grid = Instance.new("Frame")
 grid.BackgroundTransparency = 1
-grid.Position = UDim2.fromOffset(16, 74)
-grid.Size = UDim2.new(1, -32, 1, -90)
+grid.Position = UDim2.fromOffset(16, 86)
+grid.Size = UDim2.new(1, -32, 0, CARD_H * 3 + GAP * 2)
 grid.Parent = panel
 local layout = Instance.new("UIGridLayout")
-layout.CellSize = UDim2.fromOffset(108, 96)
-layout.CellPadding = UDim2.fromOffset(8, 8)
-layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.CellSize = UDim2.fromOffset(CARD_W, CARD_H)
+layout.CellPadding = UDim2.fromOffset(GAP, GAP)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = grid
 
-local currentLady = nil
+-- footer
+local footer = text(panel, {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -32, 0, 22),
+	Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = MAROON, TextXAlignment = Enum.TextXAlignment.Center,
+	Text = "🎉 Reunion treat: everything is LIBRE today!  Tap a food to order.",
+})
 
+local currentLady = nil
 local function hide() panel.Visible = false end
 close.Activated:Connect(hide)
 
-local index = 0
-for entry in string.gmatch(menuValue.Value, "[^;]+") do
-	local id, name, emoji = string.match(entry, "^([^|]+)|([^|]+)|(.+)$")
-	if id then
-		index += 1
-		local b = Instance.new("TextButton")
-		b.Name = id
-		b.LayoutOrder = index
-		b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		b.AutoButtonColor = true
-		b.Text = ""
-		b.Parent = grid
-		local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 12); c.Parent = b
-		local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(230, 190, 140); s.Thickness = 2
-		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; s.Parent = b
-		local e = Instance.new("TextLabel")
-		e.BackgroundTransparency = 1
-		e.Size = UDim2.new(1, 0, 0, 56)
-		e.Position = UDim2.fromOffset(0, 4)
-		e.TextSize = 40
-		e.Font = Enum.Font.GothamBold
-		e.Text = emoji
-		e.Parent = b
-		local n = Instance.new("TextLabel")
-		n.BackgroundTransparency = 1
-		n.Size = UDim2.new(1, -6, 0, 28)
-		n.Position = UDim2.new(0, 3, 1, -32)
-		n.TextScaled = true
-		n.Font = Enum.Font.FredokaOne
-		n.TextColor3 = Color3.fromRGB(110, 60, 30)
-		n.Text = name
-		n.Parent = b
-		b.Activated:Connect(function()
-			orderEvent:FireServer(id, currentLady)
-			hide()
-		end)
-	end
+local ok, menu = pcall(function() return HttpService:JSONDecode(menuValue.Value) end)
+if not ok or type(menu) ~= "table" then menu = {} end
+
+for index, food in ipairs(menu) do
+	local card = Instance.new("TextButton")
+	card.Name = food.Id
+	card.LayoutOrder = index
+	card.BackgroundColor3 = Color3.new(1, 1, 1)
+	card.AutoButtonColor = false
+	card.Text = ""
+	card.Parent = grid
+	corner(card, 14)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(235, 220, 200)
+	stroke.Thickness = 1.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = card
+
+	-- photo (rounded top)
+	local photo = Instance.new("ImageLabel")
+	photo.Name = "Photo"
+	photo.Size = UDim2.new(1, 0, 0, 108)
+	photo.BackgroundColor3 = Color3.fromRGB(245, 235, 220)
+	photo.ScaleType = Enum.ScaleType.Crop
+	photo.Image = food.Img and ("rbxthumb://type=Asset&id=" .. tostring(food.Img) .. "&w=420&h=420") or ""
+	photo.Parent = card
+	corner(photo, 14)
+	local fallback = text(photo, {
+		Size = UDim2.fromScale(1, 1), TextSize = 44, Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center, Text = food.Emoji or "🍽", ZIndex = 0,
+	})
+	fallback.Visible = (food.Img == nil)
+
+	-- price tag on the photo
+	local tag = Instance.new("TextLabel")
+	tag.AnchorPoint = Vector2.new(1, 0)
+	tag.Position = UDim2.new(1, -6, 0, 6)
+	tag.Size = UDim2.fromOffset(48, 24)
+	tag.BackgroundColor3 = GOLD
+	tag.Font = Enum.Font.GothamBlack
+	tag.TextSize = 14
+	tag.TextColor3 = INK
+	tag.Text = "₱" .. tostring(food.Price or 0)
+	tag.Parent = photo
+	corner(tag, 12)
+
+	text(card, {
+		Position = UDim2.fromOffset(10, 114), Size = UDim2.new(1, -20, 0, 22),
+		Font = Enum.Font.GothamBlack, TextSize = 17, Text = food.Name, TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	text(card, {
+		Position = UDim2.fromOffset(10, 136), Size = UDim2.new(1, -20, 0, 30),
+		Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = SOFT, TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top, Text = food.Desc or "",
+	})
+	text(card, {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.new(1, -20, 0, 16),
+		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = MAROON, TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "ORDER  ›",
+	})
+
+	card.MouseEnter:Connect(function() stroke.Color = GOLD; stroke.Thickness = 3 end)
+	card.MouseLeave:Connect(function() stroke.Color = Color3.fromRGB(235, 220, 200); stroke.Thickness = 1.5 end)
+	card.Activated:Connect(function()
+		orderEvent:FireServer(food.Id, currentLady)
+		hide()
+	end)
 end
 
 openMenu.OnClientEvent:Connect(function(ladyName)
 	currentLady = ladyName
+	sub.Text = "Served by " .. tostring(ladyName or "Ate Nena") .. "  •  Fresh today"
+	fit()
 	panel.Visible = true
 end)
 
@@ -140,6 +228,51 @@ RunService.Heartbeat:Connect(function()
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hrp or (hrp.Position - COUNTER).Magnitude > CLOSE_DISTANCE then hide() end
+end)
+
+-- EAT button (shows while you hold canteen food) ----------------------------
+local eat = Instance.new("TextButton")
+eat.Name = "EatButton"
+eat.AnchorPoint = Vector2.new(0.5, 1)
+eat.Position = UDim2.new(0.5, 0, 1, -170)
+eat.Size = UDim2.fromOffset(190, 54)
+eat.BackgroundColor3 = Color3.fromRGB(40, 170, 90)
+eat.Font = Enum.Font.GothamBlack
+eat.TextSize = 22
+eat.TextColor3 = Color3.new(1, 1, 1)
+eat.Text = "🍴  EAT"
+eat.Visible = false
+eat.Parent = gui
+corner(eat, 27)
+do
+	local s = Instance.new("UIStroke"); s.Color = Color3.new(1, 1, 1); s.Thickness = 2
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; s.Parent = eat
+end
+
+local function heldFood()
+	local char = player.Character
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	if tool and tool:GetAttribute("CanteenFood") then return tool end
+	return nil
+end
+
+eat.Activated:Connect(function()
+	local tool = heldFood()
+	if tool and not tool:GetAttribute("Eating") then eatEvent:FireServer() end
+end)
+
+RunService.Heartbeat:Connect(function()
+	local tool = heldFood()
+	eat.Visible = tool ~= nil
+	if tool then
+		if tool:GetAttribute("Eating") then
+			eat.Text = "😋  Eating... " .. tostring(3 - (tool:GetAttribute("Bites") or 3)) .. "/3"
+			eat.BackgroundColor3 = Color3.fromRGB(230, 140, 40)
+		else
+			eat.Text = "🍴  EAT " .. string.upper(tool.Name)
+			eat.BackgroundColor3 = Color3.fromRGB(40, 170, 90)
+		end
+	end
 end)
 
 -- Toast messages ------------------------------------------------------------
@@ -157,15 +290,15 @@ toast.TextWrapped = true
 toast.Visible = false
 toast.Parent = gui
 do
-	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 12); c.Parent = toast
+	corner(toast, 12)
 	local p = Instance.new("UIPadding"); p.PaddingLeft = UDim.new(0, 12); p.PaddingRight = UDim.new(0, 12); p.Parent = toast
 end
 
 local token = 0
-toastEvent.OnClientEvent:Connect(function(text)
+toastEvent.OnClientEvent:Connect(function(msg)
 	token += 1
 	local mine = token
-	toast.Text = tostring(text)
+	toast.Text = tostring(msg)
 	toast.Visible = true
 	task.delay(4, function()
 		if token == mine then toast.Visible = false end

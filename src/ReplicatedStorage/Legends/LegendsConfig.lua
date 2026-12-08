@@ -119,7 +119,7 @@ Config.TITLES = {
 	{ Id = "ReunionRegular",  Name = "Reunion Regular",  Color = Color3.fromRGB(255, 180, 100), Desc = "Come to the reunion on 3 different days.", Set = "Days", Goal = 3 },
 	-- canteen titles (the quests are run by CanteenNPCServer)
 	{ Id = "CanteenSuki",     Name = "Canteen Suki",     Color = Color3.fromRGB(255, 170, 90),  Desc = "Order food from Ate Nena or Manang Lorna 5 times.", Stat = "FoodOrders", Goal = 5 },
-	{ Id = "FoodTripper",     Name = "Food Tripper",     Color = Color3.fromRGB(255, 215, 120), Desc = "Eat 6 different canteen foods (click while holding it).", Set = "Foods", Goal = 6 },
+	{ Id = "FoodTripper",     Name = "Food Tripper",     Color = Color3.fromRGB(255, 215, 120), Desc = "Eat 6 different canteen foods (press EAT while holding it).", Set = "Foods", Goal = 6 },
 	{ Id = "KainTayo",        Name = "Kain Tayo!",       Color = Color3.fromRGB(130, 225, 170), Desc = "Finish 3 meals while sitting at a canteen table.", Stat = "TableMeals", Goal = 3 },
 	{ Id = "ChikaChampion",   Name = "Chika Champion",   Color = Color3.fromRGB(255, 140, 200), Desc = "Chat with 6 different people in the canteen.", Set = "CanteenChats", Goal = 6 },
 }
