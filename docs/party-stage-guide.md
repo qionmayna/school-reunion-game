@@ -11,6 +11,8 @@ The batchmates' party corner on the grass lot between the covered basketball cou
 - **DJ Batchmate booth** (place v32): walk up to the DJ table and press **E** ("Pick a Song"). A song list opens; tap a song and everyone at the party hears it, starting at the same moment. A sign above the table shows the song and who picked it. Each player can pick once every 8 seconds. When a song ends, the next one starts by itself. The Music: On / Off button still mutes it just for you.
 - A **Dances** button shows up on the dance floor and the stage. It opens a side list of 27 real looping dances (Party Dance, Groove, Hip Hop, Floss, Line Dance, Cha Cha, Samba, Shuffle, Break Dance, Robot and more). Pick one, press **Random** for a surprise, or **Stop**. Walking also stops the dance. The list sits on the right so you can watch yourself dance. Older blocky R6 avatars get the 3 classic dances. (Place v32: poses and short gestures were removed, only real dances are left.)
 
+> **Place v49:** the Dance menu was rebuilt (search, filters, favorites, speed, Sync Dance). See [dance-system-guide.md](dance-system-guide.md). The notes below are history.
+
 ## 73 dances and poses (place v48)
 The Dances list now has two tabs:
 - **Dances (43):** the 27 dances from before plus Monkey, Zombie, Jumping Jacks, Bodybuilder, Fashionable, Godlike, Idol, Louder, Stadium, Celebrate, Jumping Cheer, Happy, Sneaky, Dizzy, Applaud and Tilt.
@@ -59,7 +61,7 @@ To add a song, find free audio by DistrokidOfficial or APMOfficial in the Creato
 ## Where things are
 - Build script: `ServerStorage.MapTools.PartyStage` (`run()` builds it, `undo()` removes it). It also moves two coconut palms 6 studs back so their leaves don't poke through the backdrop, and moves the east building next to the fence; `undo()` puts them all back.
 - Built model: `Workspace.School.PartyStage`.
-- Lights, dance floor colors and the Dance button: `StarterPlayerScripts.PartyStageClient`.
+- Lights and dance floor colors: `StarterPlayerScripts.PartyStageClient`. The Dance menu: `StarterPlayerScripts.DanceClient` (see dance-system-guide.md).
 - DJ booth: `ServerScriptService.PartyDJServer` (prompt, sign, song picks, next song) and the song list `ReplicatedStorage.PartySongs`. The DJ panel is in PartyStageClient.
 - Music: the "Party" zone in `StarterPlayerScripts.LobbyMusicClient` plays the DJ's song, jumping to the same spot as everyone else.
-- Dances are Roblox's own emote animations (all made by the Roblox account, so any game may play them). The list is `DANCES` in PartyStageClient. The ids were found in Studio with `AvatarEditorService:SearchCatalog` (Emote, creator Roblox) and `InsertService:LoadAsset` on each emote to read its Animation id.
+- Dances are Roblox's own emote animations (all made by the Roblox account, so any game may play them). The list is now `ReplicatedStorage.Dance.DanceCatalog`. The ids were found in Studio with `AvatarEditorService:SearchCatalog` (Emote, creator Roblox) and `InsertService:LoadAsset` on each emote to read its Animation id.
