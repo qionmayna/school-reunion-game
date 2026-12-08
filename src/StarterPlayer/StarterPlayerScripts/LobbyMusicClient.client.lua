@@ -4,7 +4,8 @@
   Background sound for three places:
    - LOBBY: cheerful music.
    - CANTEEN: soft music plus the sound of people chatting and plates clinking.
-   - PARTY: dance music at the party stage.
+   - PARTY: the song picked at the DJ Batchmate booth on the party stage
+     (everyone hears the same song at the same spot; list in ReplicatedStorage.PartySongs).
   - The sound fades in when you walk in and fades out when you leave.
   - The songs take turns (one ends, the next one starts).
   - The "Music: On / Off" button on the left turns it all off just for you.
@@ -45,14 +46,17 @@ local ZONES = {
 		-- the party stage and dance floor between the court and the east building
 		Min = Vector3.new(50, -10, -158), Max = Vector3.new(80, 60, -104),
 		Volume = 0.4,
-		Tracks = {
-			{ Id = 1837895437, Name = "The Vibe Is Right Tonight" },
-			{ Id = 9046488374, Name = "Beyond Your Limit" },
-		},
+		DJ = true,    -- plays the song picked at the DJ Batchmate booth (ReplicatedStorage.PartySongs)
+		Tracks = {},
 	},
 }
 
 local player = Players.LocalPlayer
+
+-- The party zone plays whatever the DJ booth picked (PartyDJServer), at the same spot for everyone
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PartySongs = require(ReplicatedStorage:WaitForChild("PartySongs"))
+local dj = ReplicatedStorage:WaitForChild("PartyDJ", 15)
 
 local music = Instance.new("Sound")
 music.Name = "ZoneMusic"
@@ -89,10 +93,28 @@ local function loadTrack(zone, i)
 	music.TimePosition = 0
 end
 
+-- the DJ booth's song and how far into it everyone is
+local function djApply()
+	local s = dj and PartySongs[dj.SongIndex.Value]
+	if not s then return false end
+	local id = "rbxassetid://" .. s.Id
+	if music.SoundId ~= id then
+		music:Stop()
+		music.SoundId = id
+	end
+	local offset = workspace:GetServerTimeNow() - dj.StartTime.Value
+	music.TimePosition = math.clamp(offset, 0, s.Length)
+	return true
+end
+
 -- swap sounds when you walk into another zone
 local function enterZone(name)
 	local zone = name and ZONES[name]
-	if zone then
+	if zone and zone.DJ then
+		music:Stop()
+		music.Volume = 0
+		ambience.Volume = 0
+	elseif zone then
 		local sameList = false
 		for _, t in ipairs(zone.Tracks) do
 			if music.SoundId == "rbxassetid://" .. t.Id then sameList = true end
@@ -114,7 +136,10 @@ end
 local function update()
 	local zone = zoneName and ZONES[zoneName]
 	if zone and musicOn then
-		if not music.IsPlaying then
+		if zone.DJ then
+			-- always jump to where the party is in the song
+			if djApply() then music:Play() end
+		elseif not music.IsPlaying then
 			if music.TimePosition > 0 then music:Resume() else music:Play() end
 		end
 		fade(music, zone.Volume, false)
@@ -133,10 +158,20 @@ end
 -- next song when one finishes
 music.Ended:Connect(function()
 	local zone = zoneName and ZONES[zoneName]
-	if not zone then return end
+	if not zone or zone.DJ then return end   -- the DJ booth picks the next party song
 	loadTrack(zone, trackIndex % #zone.Tracks + 1)
 	if musicOn then music:Play() end
 end)
+
+-- a new song was picked at the DJ booth
+if dj then
+	dj.StartTime.Changed:Connect(function()
+		local zone = zoneName and ZONES[zoneName]
+		if zone and zone.DJ and musicOn then
+			if djApply() then music:Play() end
+		end
+	end)
+end
 
 -- On / Off button (under the Titles and My Locker buttons)
 local gui = Instance.new("ScreenGui")
