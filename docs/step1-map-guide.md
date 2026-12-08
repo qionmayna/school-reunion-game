@@ -136,6 +136,15 @@ Press **Play** (F5), then check:
 
 I ran this walk-through with a test character on 7 December 2026, and every item passed.
 
+## School wall (added 8 December 2026, place version 39)
+
+One wall now goes all the way around the campus, in the same style as the old front fence: cream low wall, black bars, brick posts.
+- It runs from x -166 to 166 and from z -218 (behind the back building) to the street at z 141. Every building, the court, the party stage and the gardens are inside.
+- The front gate (x -11 to 11) stays open.
+- An invisible, taller wall stands on the same line, so nobody can jump over.
+- The old front-yard side fences (at x -75 and x 65) would have been in the middle of the campus. They were moved to `ServerStorage.MapBackup.FrontYardSideFences`.
+- Built by `ServerStorage.MapTools.PerimeterWall`. To change it, run `undo()` and then `run()` in the Command Bar.
+
 ## 6. What comes next (not built yet)
 
 Step 2: hallway tag rounds (timer + scoreboard), Guardian behavior, uniform picking, reading points.
