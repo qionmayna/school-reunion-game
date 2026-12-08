@@ -47,11 +47,16 @@ local hasPass = {}
 
 local function refreshUnlock(player)
 	local titles = player:GetAttribute("TitlesEarned") or 0
-	player:SetAttribute("DJUnlocked", hasPass[player] == true or titles >= TITLES_NEEDED)
+	local unlocked = hasPass[player] == true or titles >= TITLES_NEEDED
+	-- the dev panel can force it for testing: "unlock" / "lock" (nothing = normal rules)
+	local force = player:GetAttribute("DJOverride")
+	if force == "unlock" then unlocked = true elseif force == "lock" then unlocked = false end
+	player:SetAttribute("DJUnlocked", unlocked)
 end
 
 local function onJoin(player)
 	player:GetAttributeChangedSignal("TitlesEarned"):Connect(function() refreshUnlock(player) end)
+	player:GetAttributeChangedSignal("DJOverride"):Connect(function() refreshUnlock(player) end)
 	refreshUnlock(player)
 	if DJ_PASS_ID > 0 then
 		local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, DJ_PASS_ID)
@@ -140,6 +145,16 @@ pickEvent.OnServerEvent:Connect(function(player, i)
 	play(i, player.DisplayName)
 end)
 Players.PlayerRemoving:Connect(function(p) lastPick[p] = nil end)
+
+-- dev panel: "next" skips to the next song (DevPanelServer checks who may do this)
+local devHook = game:GetService("ServerStorage"):FindFirstChild("PartyDJDev") or Instance.new("BindableEvent")
+devHook.Name = "PartyDJDev"
+devHook.Parent = game:GetService("ServerStorage")
+devHook.Event:Connect(function(action, who)
+	if action == "next" then
+		play(songIndex.Value % #Songs + 1, who)
+	end
+end)
 
 ------------------------------------------------------------------ next song by itself
 play(math.random(#Songs), nil)

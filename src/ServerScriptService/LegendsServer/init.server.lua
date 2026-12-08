@@ -701,6 +701,36 @@ local function onPlayerAdded(player)
 	end
 end
 
+-- Dev panel hook (ServerStorage.LegendsDev). Only DevPanelServer calls this, after checking
+-- that the player is the game's owner. These change the player's real saved progress.
+local devHook = ServerStorage:FindFirstChild("LegendsDev") or Instance.new("BindableFunction")
+devHook.Name = "LegendsDev"
+devHook.Parent = ServerStorage
+devHook.OnInvoke = function(player, action)
+	local p = profiles[player]
+	if not p then return false, "Profile not loaded yet" end
+	if action == "GrantAllTitles" then
+		for _, t in ipairs(Config.TITLES) do
+			if not p.earned[t.Id] then
+				p.earned[t.Id] = true
+				Event:FireClient(player, "TitleEarned", t.Id)
+			end
+		end
+	elseif action == "ResetTitles" then
+		-- titles come back from progress, so progress is cleared too
+		p.earned = { [Config.DEFAULT_TITLE] = true }
+		p.stats, p.sets = {}, {}
+		p.title = Config.DEFAULT_TITLE
+		showTitle(player)
+	else
+		return false, "Unknown action"
+	end
+	checkTitles(player)
+	saveSoon(player)
+	Event:FireClient(player, "State", stateFor(player))
+	return true, "Done"
+end
+
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, pl in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, pl) end
 
