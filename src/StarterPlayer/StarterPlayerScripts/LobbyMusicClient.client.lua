@@ -95,15 +95,24 @@ end
 
 -- the DJ booth's song and how far into it everyone is
 local function djApply()
-	local s = dj and PartySongs[dj.SongIndex.Value]
-	if not s then return false end
-	local id = "rbxassetid://" .. s.Id
+	if not dj then return false end
+	local soundId, length
+	local custom = dj:FindFirstChild("CustomId")
+	if custom and custom.Value > 0 then
+		-- a music ID typed by a DJ Pass owner
+		soundId, length = custom.Value, dj.CustomLength.Value
+	else
+		local s = PartySongs[dj.SongIndex.Value]
+		if not s then return false end
+		soundId, length = s.Id, s.Length
+	end
+	local id = "rbxassetid://" .. soundId
 	if music.SoundId ~= id then
 		music:Stop()
 		music.SoundId = id
 	end
 	local offset = workspace:GetServerTimeNow() - dj.StartTime.Value
-	music.TimePosition = math.clamp(offset, 0, s.Length)
+	music.TimePosition = math.clamp(offset, 0, length)
 	return true
 end
 

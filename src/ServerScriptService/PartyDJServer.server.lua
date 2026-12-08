@@ -10,6 +10,10 @@
 
   The music itself is played on each player's screen by LobbyMusicClient
   (the "Party" zone), so the Music: On / Off button still works.
+
+  DJ PASS EXTRA: players who own the DJ Pass can also type any Roblox music ID
+  and play it for the party. The server checks the ID first (it must be audio
+  that Roblox lets this game play) and tells the player if it can't.
 ]]
 
 local Players = game:GetService("Players")
@@ -29,6 +33,11 @@ local MAX_DISTANCE = 16      -- how close you must be to the DJ table
 local DJ_PASS_ID = 0
 local TITLES_NEEDED = 5
 
+-- music IDs typed by DJ Pass owners
+local CUSTOM_COOLDOWN = 20   -- seconds between typed IDs for one player
+local CUSTOM_MAX_LENGTH = 600 -- longest song allowed (seconds)
+local LOAD_TIMEOUT = 8       -- how long to wait for Roblox to load the sound
+
 -- shared state everyone's screen reads
 local folder = Instance.new("Folder")
 folder.Name = "PartyDJ"
@@ -37,6 +46,11 @@ local startTime = Instance.new("NumberValue"); startTime.Name = "StartTime"; sta
 local pickedBy = Instance.new("StringValue"); pickedBy.Name = "PickedBy"; pickedBy.Parent = folder
 local openEvent = Instance.new("RemoteEvent"); openEvent.Name = "Open"; openEvent.Parent = folder
 local pickEvent = Instance.new("RemoteEvent"); pickEvent.Name = "Pick"; pickEvent.Parent = folder
+-- a typed music ID (0 = a song from the list is playing)
+local customId = Instance.new("IntValue"); customId.Name = "CustomId"; customId.Parent = folder
+local customName = Instance.new("StringValue"); customName.Name = "CustomName"; customName.Parent = folder
+local customLength = Instance.new("NumberValue"); customLength.Name = "CustomLength"; customLength.Parent = folder
+local playIdFunc = Instance.new("RemoteFunction"); playIdFunc.Name = "PlayId"; playIdFunc.Parent = folder
 folder:SetAttribute("PassId", DJ_PASS_ID)
 folder:SetAttribute("TitlesNeeded", TITLES_NEEDED)
 folder.Parent = ReplicatedStorage
@@ -52,6 +66,10 @@ local function refreshUnlock(player)
 	local force = player:GetAttribute("DJOverride")
 	if force == "unlock" then unlocked = true elseif force == "lock" then unlocked = false end
 	player:SetAttribute("DJUnlocked", unlocked)
+	-- typing music IDs is only for DJ Pass owners ("unlock" in the dev panel also allows it, for testing)
+	local pass = hasPass[player] == true
+	if force == "unlock" then pass = true elseif force == "lock" then pass = false end
+	player:SetAttribute("DJPass", pass)
 end
 
 local function onJoin(player)
@@ -122,14 +140,29 @@ if djTable then
 	end)
 end
 
+local function setSign(name, who)
+	if nowText then
+		nowText.Text = "♪ " .. name .. (who and who ~= "" and ("\npicked by " .. who) or "")
+	end
+end
+
 local function play(i, who)
+	customId.Value = 0
+	customName.Value = ""
+	customLength.Value = 0
 	songIndex.Value = i
 	pickedBy.Value = who or ""
 	startTime.Value = Workspace:GetServerTimeNow()
-	if nowText then
-		local s = Songs[i]
-		nowText.Text = "♪ " .. s.Name .. (who and who ~= "" and ("\npicked by " .. who) or "")
-	end
+	setSign(Songs[i].Name, who)
+end
+
+local function playCustom(id, name, length, who)
+	customId.Value = id
+	customName.Value = name
+	customLength.Value = length
+	pickedBy.Value = who or ""
+	startTime.Value = Workspace:GetServerTimeNow()  -- clients listen for this, so set it last
+	setSign(name, who)
 end
 
 ------------------------------------------------------------------ picking a song
@@ -146,6 +179,75 @@ pickEvent.OnServerEvent:Connect(function(player, i)
 end)
 Players.PlayerRemoving:Connect(function(p) lastPick[p] = nil end)
 
+------------------------------------------------------------------ typing a music ID (DJ Pass)
+-- Roblox only plays audio that is public or that this game has permission to use.
+-- So the server tries to load the sound first, and only plays it for everyone if that works.
+local lastCustom = {}   -- last time this player's ID started playing (the 20 second wait)
+local lastTry = {}      -- last time this player tried an ID (a short wait, even if it failed)
+local busy = {}
+
+local function loadLength(id)
+	local s = Instance.new("Sound")
+	s.Name = "DJCheck"
+	s.Volume = 0
+	s.SoundId = "rbxassetid://" .. id
+	s.Parent = game:GetService("SoundService")
+	local t0 = os.clock()
+	while not s.IsLoaded and os.clock() - t0 < LOAD_TIMEOUT do
+		task.wait(0.2)
+	end
+	local length = s.IsLoaded and s.TimeLength or 0
+	s:Destroy()
+	return length
+end
+
+playIdFunc.OnServerInvoke = function(player, id)
+	if player:GetAttribute("DJPass") ~= true then
+		return false, "🎟 Only DJ Pass owners can play their own music ID."
+	end
+	if type(id) ~= "number" or id ~= id or id < 1 or id > 1e15 or id ~= math.floor(id) then
+		return false, "That doesn't look like a music ID. Type only the numbers."
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (root and djTable) or (root.Position - djTable.Position).Magnitude > MAX_DISTANCE then
+		return false, "Stand at the DJ table to play a song."
+	end
+	local now = os.clock()
+	if lastCustom[player] and now - lastCustom[player] < CUSTOM_COOLDOWN then
+		return false, "Wait " .. math.ceil(CUSTOM_COOLDOWN - (now - lastCustom[player])) .. " seconds before playing another ID."
+	end
+	if busy[player] then return false, "Still checking your last ID..." end
+	if lastTry[player] and now - lastTry[player] < 3 then return false, "Slow down a little, then try again." end
+	busy[player] = true
+	lastTry[player] = now
+
+	-- 1. is it really audio?
+	local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, id, Enum.InfoType.Asset)
+	if not ok or type(info) ~= "table" then
+		busy[player] = nil
+		return false, "Couldn't find that ID. Check the number and try again."
+	end
+	if info.AssetTypeId ~= Enum.AssetType.Audio.Value then
+		busy[player] = nil
+		return false, "That ID isn't music. Use the ID of an audio from the Creator Store."
+	end
+	-- 2. can this game play it? (private or not-allowed audio won't load)
+	local length = loadLength(id)
+	busy[player] = nil
+	if length <= 0 then
+		return false, "Roblox won't let this song play in our game (it may be private). Try a song from the Creator Store's free Music list."
+	end
+	if length > CUSTOM_MAX_LENGTH then
+		return false, "That song is too long (the limit is " .. math.floor(CUSTOM_MAX_LENGTH / 60) .. " minutes)."
+	end
+	local name = tostring(info.Name or ("Song " .. id))
+	if #name > 40 then name = string.sub(name, 1, 40) .. "..." end
+	lastCustom[player] = os.clock()
+	playCustom(id, name, length, player.DisplayName)
+	return true, "♪ Now playing: " .. name
+end
+Players.PlayerRemoving:Connect(function(p) lastCustom[p] = nil; lastTry[p] = nil; busy[p] = nil end)
+
 -- dev panel: "next" skips to the next song (DevPanelServer checks who may do this)
 local devHook = game:GetService("ServerStorage"):FindFirstChild("PartyDJDev") or Instance.new("BindableEvent")
 devHook.Name = "PartyDJDev"
@@ -160,8 +262,8 @@ end)
 play(math.random(#Songs), nil)
 while true do
 	task.wait(1)
-	local s = Songs[songIndex.Value]
-	if s and Workspace:GetServerTimeNow() - startTime.Value > s.Length + 1 then
+	local length = customId.Value > 0 and customLength.Value or (Songs[songIndex.Value] and Songs[songIndex.Value].Length)
+	if length and Workspace:GetServerTimeNow() - startTime.Value > length + 1 then
 		play(songIndex.Value % #Songs + 1, nil)
 	end
 end

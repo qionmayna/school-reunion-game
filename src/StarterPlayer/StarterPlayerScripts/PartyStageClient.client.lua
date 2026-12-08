@@ -280,6 +280,20 @@ djClose.Activated:Connect(function() djPanel.Visible = false end)
 
 local djNow = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 66), Size = UDim2.new(1, -32, 0, 34), Font = Enum.Font.GothamBold,
 	TextScaled = true, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Text = "" }, djPanel)
+-- DJ Pass owners: type any Roblox music ID and play it for the party (PartyDJServer checks it first)
+local djCustom = new("Frame", { Name = "DJCustom", Position = UDim2.fromOffset(12, 106), Size = UDim2.new(1, -24, 0, 38),
+	BackgroundTransparency = 1, Visible = false }, djPanel)
+local idBox = new("TextBox", { Name = "MusicId", Size = UDim2.new(1, -92, 1, 0), BackgroundColor3 = CHIP, Font = Enum.Font.GothamBold,
+	TextScaled = true, TextColor3 = CREAM, PlaceholderText = "🎟 Type a music ID", PlaceholderColor3 = Color3.fromRGB(190, 170, 190),
+	Text = "", ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left }, djCustom)
+round(idBox, 10)
+outline(idBox, GOLD, 1)
+new("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, idBox)
+local idPlay = new("TextButton", { Name = "PlayId", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(84, 38),
+	BackgroundColor3 = Color3.fromRGB(60, 160, 90), Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = "▶ Play" }, djCustom)
+round(idPlay, 10)
+new("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9) }, idPlay)
+
 local djList = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 106), Size = UDim2.new(1, -24, 1, -118), BackgroundTransparency = 1,
 	ScrollBarThickness = 6, ScrollBarImageColor3 = GOLD, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, BorderSizePixel = 0 }, djPanel)
 new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, djList)
@@ -348,22 +362,26 @@ local function paintLock()
 	lockBuy.Text = id > 0 and "🎟 2. Get the DJ Pass" or "🎟 2. DJ Pass: coming soon"
 	lockBuy.AutoButtonColor = id > 0
 	lockBuy.BackgroundColor3 = id > 0 and Color3.fromRGB(60, 160, 90) or Color3.fromRGB(110, 100, 110)
-	djList.Position = UDim2.fromOffset(12, unlocked and 106 or 262)
-	djList.Size = UDim2.new(1, -24, 1, unlocked and -118 or -274)
+	local pass = player:GetAttribute("DJPass") == true
+	djCustom.Visible = pass
+	local top = (not unlocked) and 262 or (pass and 150 or 106)
+	djList.Position = UDim2.fromOffset(12, top)
+	djList.Size = UDim2.new(1, -24, 1, -(top + 12))
 	for _, row in pairs(songRows) do row.BackgroundTransparency = unlocked and 0 or 0.35 end
 end
 
 local function paintDJ()
 	if not dj then return end
-	local i = dj.SongIndex.Value
+	local custom = dj:FindFirstChild("CustomId") and dj.CustomId.Value > 0
+	local i = custom and 0 or dj.SongIndex.Value
 	for k, row in pairs(songRows) do
 		local on = k == i
 		row.BackgroundColor3 = on and GOLD or CHIP
 		row.SongName.TextColor3 = on and PLUM_DARK or CREAM
 	end
-	local s = Songs[i]
+	local name = custom and dj.CustomName.Value or (Songs[i] and Songs[i].Name)
 	local who = dj.PickedBy.Value
-	djNow.Text = s and ("♪ Now playing: " .. s.Name .. (who ~= "" and ("  •  picked by " .. who) or "")) or ""
+	djNow.Text = name and ("♪ Now playing: " .. name .. (who ~= "" and ("  •  picked by " .. who) or "")) or ""
 	paintLock()
 end
 
@@ -378,6 +396,33 @@ if dj then
 	dj.PickedBy.Changed:Connect(paintDJ)
 	player:GetAttributeChangedSignal("DJUnlocked"):Connect(paintLock)
 	player:GetAttributeChangedSignal("TitlesEarned"):Connect(paintLock)
+	player:GetAttributeChangedSignal("DJPass"):Connect(paintLock)
+
+	-- Play button for a typed music ID
+	local checking = false
+	idPlay.Activated:Connect(function()
+		if checking then return end
+		local digits = string.match(idBox.Text, "%d+")
+		local id = digits and tonumber(digits)
+		if not id then
+			djNow.Text = "Type the music ID (only the numbers)"
+			return
+		end
+		checking = true
+		idPlay.Text = "..."
+		djNow.Text = "Checking that song..."
+		local ok, played, msg = pcall(function() return dj.PlayId:InvokeServer(id) end)
+		checking = false
+		idPlay.Text = "▶ Play"
+		if not ok then
+			djNow.Text = "Something went wrong. Try again."
+		elseif played then
+			idBox.Text = ""
+			paintDJ()
+		else
+			djNow.Text = "⚠ " .. tostring(msg)
+		end
+	end)
 	dj:GetAttributeChangedSignal("PassId"):Connect(paintLock)
 end
 

@@ -30,6 +30,15 @@ Locked players see a box in the DJ list with their title count (for example 3/5)
 - Settings are at the top of `ServerScriptService.PartyDJServer`: `DJ_PASS_ID` (0 = no pass yet, the button says "coming soon") and `TITLES_NEEDED`.
 - LegendsServer sets the player attribute `TitlesEarned`; PartyDJServer sets `DJUnlocked`. The server also refuses picks from locked players.
 
+### DJ Pass extra: play your own music ID (place v47)
+DJ Pass owners see a **"Type a music ID"** box at the top of the DJ list. They type the number of any Roblox audio and press **▶ Play**, and everyone at the party hears it (the sign and the list show its name and who picked it). When it ends, the next song from the list plays.
+- The server checks the ID first: it must be an audio asset, Roblox must let this game play it, and it must be 10 minutes or shorter. If not, the player sees a friendly message (for example "Roblox won't let this song play in our game (it may be private)").
+- **Why some IDs won't play:** Roblox only lets a game play audio that is public (like the free Music in the Creator Store) or that the game's owner has permission to use. Most songs other people upload are private, so they can't play in any other game. Famous copyrighted songs are not allowed at all.
+- Waits: 20 seconds between songs for one player (3 seconds after a failed try).
+- Settings at the top of PartyDJServer: `CUSTOM_COOLDOWN`, `CUSTOM_MAX_LENGTH`, `LOAD_TIMEOUT`.
+- Testing before the pass exists: Dev panel > DJ BOOTH > force unlock also turns on the music ID box.
+- Shared values in `ReplicatedStorage.PartyDJ`: `CustomId` (0 = a list song is playing), `CustomName`, `CustomLength`, and the RemoteFunction `PlayId`. The player attribute `DJPass` shows the box.
+
 ### Making the DJ Pass
 1. Go to create.roblox.com, open **Creations**, and pick School Reunion: Hallway Legends.
 2. Open **Monetization > Passes** and click **Create a Pass**.
