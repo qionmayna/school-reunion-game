@@ -8,8 +8,10 @@
    - an open corridor on each floor facing the campus, with columns,
      a yellow balcony wall and a black railing upstairs
    - classroom doors with room numbers along the corridor
-   - a maroon brick entrance tower with a tall arched glass window,
-     a school seal, glass doors, red steps and a planter box with the school name
+   - a white entrance tower in the middle with a tall arched glass window,
+     a school seal, red steps and a planter box with the school name.
+     You can walk in through the front door and take the stairs up to the
+     2nd floor corridor (place v35).
    - Vision, Mission and Working Principle boards on the west end wall
    - a flagpole with the Philippine flag in front of the tower
 
@@ -43,6 +45,15 @@ local ZBACK, ZFRONT = -205, -180
 local ZWALL = -188          -- the classroom wall facing the corridor
 local EAVE = 27
 local SLAB_TOP = 14.2       -- 2nd floor corridor floor
+
+-- the white entrance tower in the middle: a stair hall up to the 2nd floor
+local TOWER_W = 6           -- tower is x -6..6
+local TOWER_FRONT = -171    -- front wall (sticks out 9 studs from the corridor)
+local STAIR_W = 2.5         -- stairs are x -2.5..2.5
+local STAIR_STEPS = 14
+local STAIR_Z0 = -172.5     -- front edge of the first step
+local STAIR_TOP_Z = STAIR_Z0 - STAIR_STEPS   -- -186.5: where the stairs reach the 2nd floor
+local WHITE = Color3.fromRGB(246, 245, 240)
 
 local DOOR_SLOTS = { [-45] = 1, [-18] = 2, [27] = 3, [54] = 4, [81] = 5 }  -- window x -> room number
 
@@ -100,16 +111,23 @@ local function corridor(model)
 	-- ground floor tiles and the step down to the grass
 	box(f, "CorridorFloor", X0, 1.6, ZWALL, X1, 1.8, ZFRONT - 0.2, TILE, Enum.Material.CeramicTiles)
 	box(f, "Step", X0 - 0.2, 0, ZFRONT + 0.3, X1 + 0.2, 0.9, ZFRONT + 1.5, Color3.fromRGB(170, 165, 160), Enum.Material.Concrete)
-	-- 2nd floor slab, its tiles and the maroon edge
-	box(f, "Slab", X0, 13, ZWALL, X1, SLAB_TOP, ZFRONT, CREAM, Enum.Material.Plaster)
-	box(f, "SlabFloor", X0, SLAB_TOP, ZWALL, X1, SLAB_TOP + 0.15, ZFRONT - 0.6, TILE, Enum.Material.CeramicTiles)
-	box(f, "SlabTrim", X0 - 0.2, 12.8, ZFRONT - 0.4, X1 + 0.2, 14.4, ZFRONT + 0.2, MAROON, Enum.Material.Plaster)
-	-- balcony wall + cap + railing upstairs
-	box(f, "BalconyWall", X0, 14.4, ZFRONT - 0.6, X1, 17.4, ZFRONT - 0.05, YELLOW, Enum.Material.Plaster)
-	box(f, "BalconyCap", X0 - 0.1, 17.4, ZFRONT - 0.75, X1 + 0.1, 17.8, ZFRONT + 0.1, MAROON, Enum.Material.Plaster)
-	box(f, "RailTop", X0, 19.7, ZFRONT - 0.45, X1, 19.95, ZFRONT - 0.2, DARK, Enum.Material.Metal)
-	for x = X0 + 1, X1 - 1, 2.5 do
-		box(f, "RailPost", x - 0.08, 17.8, ZFRONT - 0.4, x + 0.08, 19.7, ZFRONT - 0.25, DARK, Enum.Material.Metal, { CanCollide = false })
+	-- 2nd floor slab and its tiles, with a hole for the stairs in the tower (x -2.5..2.5)
+	for _, seg in ipairs({ { X0, -STAIR_W }, { STAIR_W, X1 } }) do
+		box(f, "Slab", seg[1], 13, ZWALL, seg[2], SLAB_TOP, ZFRONT, CREAM, Enum.Material.Plaster)
+		box(f, "SlabFloor", seg[1], SLAB_TOP, ZWALL, seg[2], SLAB_TOP + 0.15, ZFRONT - 0.6, TILE, Enum.Material.CeramicTiles)
+	end
+	box(f, "Slab", -STAIR_W, 13, ZWALL, STAIR_W, SLAB_TOP, STAIR_TOP_Z, CREAM, Enum.Material.Plaster)
+	box(f, "SlabFloor", -STAIR_W, SLAB_TOP, ZWALL, STAIR_W, SLAB_TOP + 0.15, STAIR_TOP_Z, TILE, Enum.Material.CeramicTiles)
+	-- maroon edge, balcony wall, cap and railing upstairs (they stop at the tower, which is open inside)
+	for _, seg in ipairs({ { X0, -TOWER_W }, { TOWER_W, X1 } }) do
+		local a, b = seg[1], seg[2]
+		box(f, "SlabTrim", a - (a == X0 and 0.2 or 0), 12.8, ZFRONT - 0.4, b + (b == X1 and 0.2 or 0), 14.4, ZFRONT + 0.2, MAROON, Enum.Material.Plaster)
+		box(f, "BalconyWall", a, 14.4, ZFRONT - 0.6, b, 17.4, ZFRONT - 0.05, YELLOW, Enum.Material.Plaster)
+		box(f, "BalconyCap", a - (a == X0 and 0.1 or 0), 17.4, ZFRONT - 0.75, b + (b == X1 and 0.1 or 0), 17.8, ZFRONT + 0.1, MAROON, Enum.Material.Plaster)
+		box(f, "RailTop", a, 19.7, ZFRONT - 0.45, b, 19.95, ZFRONT - 0.2, DARK, Enum.Material.Metal)
+		for x = a + 1, b - 1, 2.5 do
+			box(f, "RailPost", x - 0.08, 17.8, ZFRONT - 0.4, x + 0.08, 19.7, ZFRONT - 0.25, DARK, Enum.Material.Metal, { CanCollide = false })
+		end
 	end
 	-- ceiling under the roof + maroon beam along the top
 	box(f, "Ceiling", X0, 26.6, ZWALL, X1, 27, ZFRONT - 1.2, CREAM, Enum.Material.Plaster)
@@ -145,43 +163,72 @@ local function door(model, x, floorY, room)
 	end)
 end
 
+-- a simple railing (posts + top bar) from (x0,z0) to (x1,z1) standing on floor height y
+local function railing(parent, x0, z0, x1, z1, y)
+	local len = math.max(math.abs(x1 - x0), math.abs(z1 - z0))
+	local alongX = math.abs(x1 - x0) > math.abs(z1 - z0)
+	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+	part(parent, "RailTop", alongX and Vector3.new(len, 0.25, 0.25) or Vector3.new(0.25, 0.25, len),
+		Vector3.new(cx, y + 3.2, cz), DARK, Enum.Material.Metal)
+	part(parent, "RailGlass", alongX and Vector3.new(len, 3, 0.1) or Vector3.new(0.1, 3, len),
+		Vector3.new(cx, y + 1.6, cz), Color3.fromRGB(200, 225, 235), Enum.Material.Glass, { Transparency = 0.6 })
+	local n = math.max(1, math.floor(len / 2.5))
+	for i = 0, n do
+		local f = i / n
+		part(parent, "RailPost", Vector3.new(0.18, 3.2, 0.18),
+			Vector3.new(x0 + (x1 - x0) * f, y + 1.6, z0 + (z1 - z0) * f), DARK, Enum.Material.Metal, { CanCollide = false })
+	end
+end
+
 local function tower(model)
 	local t = Instance.new("Model"); t.Name = "EntranceTower"; t.Parent = model
-	local TZ = -176   -- front face
-	box(t, "TowerFront", -6, 0, -181, 6, 34, TZ, BRICK, Enum.Material.Brick)
-	box(t, "TowerTop", -6, 26, -190, 6, 34, -181, BRICK, Enum.Material.Brick)
-	box(t, "TowerBase", -6.3, 0, -181.2, 6.3, 1.6, TZ + 0.3, CREAM, Enum.Material.Concrete)
-	box(t, "Cornice", -6.4, 33.6, -190.3, 6.4, 34.3, TZ + 0.4, CREAM, Enum.Material.Plaster)
+	local TZ = TOWER_FRONT
+	local W, IN = TOWER_W, TOWER_W - 0.6
+	local TOP = 34
+
+	-- white walls: front (with the door opening), two sides, and the part above the roof
+	box(t, "TowerWall", -W, 0, TZ - 0.6, -2.9, TOP, TZ, WHITE, Enum.Material.Plaster)
+	box(t, "TowerWall", 2.9, 0, TZ - 0.6, W, TOP, TZ, WHITE, Enum.Material.Plaster)
+	box(t, "TowerWall", -2.9, 7.6, TZ - 0.6, 2.9, TOP, TZ, WHITE, Enum.Material.Plaster)
+	box(t, "TowerWall", -W, 0, ZFRONT - 1, -IN, TOP, TZ - 0.6, WHITE, Enum.Material.Plaster)
+	box(t, "TowerWall", IN, 0, ZFRONT - 1, W, TOP, TZ - 0.6, WHITE, Enum.Material.Plaster)
+	box(t, "TowerTop", -W, 26, -190, W, TOP, ZFRONT - 1, WHITE, Enum.Material.Plaster)
+	box(t, "TowerRoof", -IN, 33, ZFRONT - 1, IN, TOP, TZ - 0.6, WHITE, Enum.Material.Plaster)
+	-- maroon trim: base, floor line and the top
+	box(t, "TowerBase", -W - 0.3, 0, ZFRONT - 1.2, W + 0.3, 1.6, TZ + 0.3, MAROON, Enum.Material.Concrete)
+	box(t, "TowerBand", -W - 0.15, 12.4, ZFRONT - 1.1, -2.9, 13.2, TZ + 0.15, MAROON, Enum.Material.Plaster)
+	box(t, "TowerBand", 2.9, 12.4, ZFRONT - 1.1, W + 0.15, 13.2, TZ + 0.15, MAROON, Enum.Material.Plaster)
+	box(t, "Cornice", -W - 0.4, 33.6, -190.3, W + 0.4, 34.3, TZ + 0.4, MAROON, Enum.Material.Plaster)
 	-- pointed top
+	local depth = (TZ + 0.4) - (-190.3)
 	for _, s in ipairs({ -1, 1 }) do
 		local w = Instance.new("WedgePart")
 		w.Name = "TowerGable"
 		w.Anchored = true
-		w.Size = Vector3.new(14.2, 3.2, 6.2)
-		w.CFrame = CFrame.new(s * 3.1, 34.3 + 1.6, -183.1) * CFrame.Angles(0, math.rad(s < 0 and 90 or -90), 0)
-		w.Color = BRICK
-		w.Material = Enum.Material.Brick
+		w.Size = Vector3.new(depth, 3.2, 6.2)
+		w.CFrame = CFrame.new(s * 3.1, 34.3 + 1.6, -190.3 + depth / 2) * CFrame.Angles(0, math.rad(s < 0 and 90 or -90), 0)
+		w.Color = WHITE
+		w.Material = Enum.Material.Plaster
 		w.Parent = t
 	end
-	local emblem = box(t, "GableEmblem", -1, 34.6, TZ + 0.3, 1, 36.2, TZ + 0.45, CREAM, Enum.Material.SmoothPlastic, { CanCollide = false })
+	local emblem = box(t, "GableEmblem", -1, 34.6, TZ + 0.3, 1, 36.2, TZ + 0.45, MAROON, Enum.Material.SmoothPlastic, { CanCollide = false })
 	sign(emblem, Enum.NormalId.Back, function(g)
-		label(g, "▲", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), MAROON, Enum.Font.GothamBlack)
+		label(g, "▲", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.fromRGB(255, 230, 150), Enum.Font.GothamBlack)
 	end)
 
-	-- tall arched window: cream trim, glass, dark bars
-	box(t, "WindowTrim", -4.1, 7, TZ - 0.05, 4.1, 25, TZ + 0.25, CREAM, Enum.Material.Plaster)
-	local trimArch = part(t, "WindowTrimArch", Vector3.new(0.3, 8.2, 8.2), CFrame.new(0, 25, TZ + 0.1) * CFrame.Angles(0, math.rad(90), 0), CREAM, Enum.Material.Plaster)
+	-- tall arched window above the door: maroon trim, glass, dark bars
+	box(t, "WindowTrim", -4.1, 8.2, TZ - 0.05, 4.1, 25, TZ + 0.25, MAROON, Enum.Material.Plaster)
+	local trimArch = part(t, "WindowTrimArch", Vector3.new(0.3, 8.2, 8.2), CFrame.new(0, 25, TZ + 0.1) * CFrame.Angles(0, math.rad(90), 0), MAROON, Enum.Material.Plaster)
 	trimArch.Shape = Enum.PartType.Cylinder
-	box(t, "WindowGlass", -3.5, 7.5, TZ, 3.5, 25, TZ + 0.32, GLASS, Enum.Material.Glass, { Reflectance = 0.25, Transparency = 0.1 })
+	box(t, "WindowGlass", -3.5, 8.7, TZ, 3.5, 25, TZ + 0.32, GLASS, Enum.Material.Glass, { Reflectance = 0.25, Transparency = 0.1 })
 	local arch = part(t, "WindowArch", Vector3.new(0.3, 7, 7), CFrame.new(0, 25, TZ + 0.16) * CFrame.Angles(0, math.rad(90), 0), GLASS, Enum.Material.Glass, { Reflectance = 0.25, Transparency = 0.1 })
 	arch.Shape = Enum.PartType.Cylinder
 	for _, x in ipairs({ -1.2, 1.2 }) do
-		box(t, "WindowBar", x - 0.1, 7.5, TZ + 0.3, x + 0.1, 28.2, TZ + 0.45, DARK, Enum.Material.Metal, { CanCollide = false })
+		box(t, "WindowBar", x - 0.1, 8.7, TZ + 0.3, x + 0.1, 28.2, TZ + 0.45, DARK, Enum.Material.Metal, { CanCollide = false })
 	end
-	for y = 10.5, 24, 3.3 do
+	for y = 11.5, 24, 3.2 do
 		box(t, "WindowBar", -3.5, y - 0.1, TZ + 0.3, 3.5, y + 0.1, TZ + 0.45, DARK, Enum.Material.Metal, { CanCollide = false })
 	end
-	box(t, "BlueBand", -3.5, 16.2, TZ + 0.32, 3.5, 17, TZ + 0.42, Color3.fromRGB(40, 90, 170), Enum.Material.SmoothPlastic, { CanCollide = false })
 
 	-- school seal over the arch
 	local seal = box(t, "SchoolSeal", -2.3, 23.5, TZ + 0.5, 2.3, 28.1, TZ + 0.6, CREAM, Enum.Material.SmoothPlastic, { CanCollide = false, Transparency = 1 })
@@ -205,12 +252,68 @@ local function tower(model)
 		label(ring, "EST. 1998", UDim2.fromScale(0.25, 0.81), UDim2.fromScale(0.5, 0.15), MAROON, Enum.Font.GothamBlack)
 	end)
 
-	-- glass entrance doors
-	box(t, "EntranceFrame", -2.9, 1.4, TZ - 0.05, 2.9, 6.9, TZ + 0.3, CREAM, Enum.Material.Plaster)
-	box(t, "EntranceGlass", -2.5, 1.4, TZ, 2.5, 6.5, TZ + 0.35, Color3.fromRGB(45, 70, 95), Enum.Material.Glass, { Reflectance = 0.2 })
-	box(t, "EntranceSplit", -0.08, 1.4, TZ + 0.3, 0.08, 6.5, TZ + 0.45, DARK, Enum.Material.Metal, { CanCollide = false })
+	-- open front door with a maroon frame
+	box(t, "DoorFrame", -3.3, 1.4, TZ - 0.7, -2.9, 8, TZ + 0.3, MAROON, Enum.Material.Wood)
+	box(t, "DoorFrame", 2.9, 1.4, TZ - 0.7, 3.3, 8, TZ + 0.3, MAROON, Enum.Material.Wood)
+	box(t, "DoorFrame", -3.3, 7.6, TZ - 0.7, 3.3, 8.2, TZ + 0.3, MAROON, Enum.Material.Wood)
+	local over = box(t, "EntranceSign", -2.6, 6.75, TZ + 0.3, 2.6, 7.55, TZ + 0.4, CREAM, Enum.Material.SmoothPlastic, { CanCollide = false })
+	sign(over, Enum.NormalId.Back, function(g)
+		label(g, "MAIN ENTRANCE", UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), MAROON, Enum.Font.GothamBlack)
+	end)
 
-	-- red steps in front
+	-- inside: tiled floor, lamp
+	box(t, "TowerFloor", -IN, 1.6, ZFRONT - 1, IN, 1.8, TZ - 0.6, TILE, Enum.Material.CeramicTiles)
+	local lamp = box(t, "TowerLamp", -1.2, 32.6, -177.5, 1.2, 33, -175, Color3.fromRGB(255, 244, 214), Enum.Material.Neon, { CanCollide = false })
+	local pl = Instance.new("PointLight"); pl.Range = 24; pl.Brightness = 1; pl.Color = Color3.fromRGB(255, 236, 200); pl.Parent = lamp
+
+	-- stairs up to the 2nd floor (14 steps). A thin hidden ramp makes walking up smooth;
+	-- the steps are just for looks. Under the top half you can still walk along the ground corridor.
+	local stairs = Instance.new("Model"); stairs.Name = "Stairs"; stairs.Parent = t
+	local rise = (SLAB_TOP + 0.15 - 1.8) / STAIR_STEPS
+	for k = 1, STAIR_STEPS do
+		local top = 1.8 + rise * k
+		local z1 = STAIR_Z0 - (k - 1)
+		local bottom = (k <= 7) and 1.8 or (top - 1.2)
+		box(stairs, "Step", -STAIR_W, bottom, z1 - 1, STAIR_W, top, z1, k % 2 == 0 and TILE or Color3.fromRGB(190, 185, 176), Enum.Material.CeramicTiles, { CanCollide = false })
+		box(stairs, "StepNose", -STAIR_W, top - 0.12, z1 - 0.15, STAIR_W, top + 0.02, z1 + 0.05, MAROON, Enum.Material.SmoothPlastic, { CanCollide = false })
+	end
+	local run = STAIR_STEPS
+	local h = SLAB_TOP + 0.15 - 1.8
+	local len = math.sqrt(run * run + h * h)
+	local ang = math.atan2(h, run)
+	local mid = CFrame.new(0, 1.8 + h / 2, STAIR_Z0 - run / 2) * CFrame.Angles(ang, 0, 0)
+	-- ramp surface runs through the middle of each step
+	part(stairs, "StairRamp", Vector3.new(STAIR_W * 2, 0.4, len), (mid + Vector3.new(0, rise / 2, 0)) * CFrame.new(0, -0.2, 0), WHITE, Enum.Material.SmoothPlastic, { Transparency = 1 })
+	-- hidden block under the lower half so nobody walks through the solid steps
+	local lowH = rise * 7
+	local block = Instance.new("WedgePart")
+	block.Name = "StairBlock"
+	block.Anchored = true
+	block.Transparency = 1
+	block.Size = Vector3.new(STAIR_W * 2, lowH, 7)
+	block.CFrame = CFrame.new(0, 1.8 + lowH / 2, STAIR_Z0 - 3.5) * CFrame.Angles(0, math.pi, 0)
+	block.Parent = stairs
+	for _, x in ipairs({ -STAIR_W - 0.1, STAIR_W + 0.1 }) do
+		part(stairs, "Handrail", Vector3.new(0.2, 0.2, len), mid * CFrame.new(x, 3, 0), DARK, Enum.Material.Metal, { CanCollide = false })
+		part(stairs, "Stringer", Vector3.new(0.2, 1.2, len), mid * CFrame.new(x, -0.4, 0), WHITE, Enum.Material.Plaster, { CanCollide = false })
+		for k = 1, STAIR_STEPS, 3 do
+			local z = STAIR_Z0 - k + 0.5
+			local top = 1.8 + rise * k
+			box(stairs, "HandrailPost", x - 0.08, top, z - 0.08, x + 0.08, top + 3.1, z + 0.08, DARK, Enum.Material.Metal, { CanCollide = false })
+		end
+	end
+	-- railings around the stair hole and the front edge upstairs
+	local fy = SLAB_TOP + 0.15
+	railing(stairs, -STAIR_W - 0.15, STAIR_TOP_Z + 2, -STAIR_W - 0.15, ZFRONT, fy)
+	railing(stairs, STAIR_W + 0.15, STAIR_TOP_Z + 2, STAIR_W + 0.15, ZFRONT, fy)
+	railing(stairs, -IN, ZFRONT - 0.2, -STAIR_W - 0.15, ZFRONT - 0.2, fy)
+	railing(stairs, STAIR_W + 0.15, ZFRONT - 0.2, IN, ZFRONT - 0.2, fy)
+	local up = box(stairs, "UpSign", -1.5, 9.4, TZ - 0.65, 1.5, 10.4, TZ - 0.6, CREAM, Enum.Material.SmoothPlastic, { CanCollide = false })
+	sign(up, Enum.NormalId.Front, function(g)
+		label(g, "▲ 2ND FLOOR", UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), MAROON, Enum.Font.GothamBlack)
+	end)
+
+	-- red steps in front of the door
 	box(t, "StepTop", -5, 0, TZ, 5, 1.4, TZ + 2, Color3.fromRGB(165, 45, 45), Enum.Material.CeramicTiles)
 	box(t, "StepLow", -5, 0, TZ + 2, 5, 0.7, TZ + 4, Color3.fromRGB(165, 45, 45), Enum.Material.CeramicTiles)
 	for _, x in ipairs({ -5.1, 5.1 }) do
