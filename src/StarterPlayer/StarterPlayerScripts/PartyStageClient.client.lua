@@ -19,8 +19,8 @@ local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
 
 -- the party area: dance floor + stage (studs)
-local AREA_MIN = Vector3.new(54, -5, -154)
-local AREA_MAX = Vector3.new(108, 20, -104)
+local AREA_MIN = Vector3.new(-158, -5, -46)
+local AREA_MAX = Vector3.new(-82, 22, 16)
 
 local COLORS = {
 	Color3.fromRGB(230, 60, 70), Color3.fromRGB(255, 200, 40), Color3.fromRGB(60, 130, 230),

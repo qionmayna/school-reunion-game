@@ -1,8 +1,8 @@
 --[[
   PartyStage  (ModuleScript in ServerStorage.MapTools)
-  The batchmates' party corner on the grass lot between the covered court and
-  the east classroom building (the building is moved east, next to the fence,
-  to make room for a big stage):
+  The batchmates' party lawn: the open grass between the west fence and the
+  cafeteria, in front of the west building (moved here in place v50, and made
+  bigger). The east classroom building stays next to the east fence.
    - a wide stage with a "WELCOME HOME, BATCHMATES!" tarp, two LED screens,
      a DJ table, center stairs and tall speaker stacks
    - a lighting truss with 12 colored party lights, two mirror balls and a banner
@@ -23,18 +23,19 @@ local CollectionService = game:GetService("CollectionService")
 local M = {}
 
 -- where everything goes (studs)
-local STAGE_X0, STAGE_X1 = 55, 107      -- stage left / right edge
-local STAGE_BACK, STAGE_FRONT = -153, -140
+local STAGE_X0, STAGE_X1 = -156, -84    -- stage left / right edge
+local STAGE_BACK, STAGE_FRONT = -44, -28 -- the back is near the west building, the stage faces south
 local STAGE_H = 3                       -- stage floor height
-local FLOOR_X0, FLOOR_X1 = 57, 105      -- dance floor
-local FLOOR_Z0, FLOOR_Z1 = -136, -108
+local FLOOR_X0, FLOOR_X1 = -152, -88    -- dance floor (16 x 9 tiles)
+local FLOOR_Z0, FLOOR_Z1 = -24, 12
 local TILE = 4
 local TRUSS_TOP = 17
-local POLE_Z = -106                     -- banderitas poles at the north end of the dance floor
+local POLE_Z = 14                       -- banderitas poles at the south end of the dance floor
 local POLE_TOP = 11
-local TARP_W = 28                       -- the tarp in the middle of the backdrop
-local TABLE_XS = { 79, 91, 103 }        -- party tables north of the dance floor
-local TABLE_ZS = { -97, -85 }
+local TARP_W = 34                       -- the tarp in the middle of the backdrop
+local TABLE_XS = { -148, -134, -106, -92 } -- party tables south of the dance floor (aisle in the middle)
+local TABLE_ZS = { 25, 38, 51 }
+local LIGHT_COUNT = 16
 
 -- the east classroom building is moved this far east (next to the fence at x 166)
 local EAST_BUILDING_SHIFT = Vector3.new(34, 0, 0)
@@ -151,7 +152,7 @@ local function buildStage(m)
 	-- LED screens on both sides of the tarp (their colors pulse with the party lights)
 	local screenText = { "SAYAW NA!", "PARTY TIME!" }
 	for i, side in ipairs({ -1, 1 }) do
-		local sx = cx + side * 19
+		local sx = cx + side * (TARP_W / 2 + 5)
 		part(m, "ScreenBezel", Vector3.new(7.6, 6.6, 0.3), CFrame.new(sx, STAGE_H + 7.6, STAGE_BACK + 0.75), BLACK, Enum.Material.Metal)
 		local screen = part(m, "LEDScreen", Vector3.new(7, 6, 0.1), CFrame.new(sx, STAGE_H + 7.6, STAGE_BACK + 0.95), BLACK)
 		local gui = Instance.new("SurfaceGui")
@@ -233,6 +234,8 @@ local function buildStage(m)
 	speakerStack(STAGE_X1 - 2.2, { 3.6, 2.6, 2.2 })
 	speakerStack(cx - 12, { 3.0 })
 	speakerStack(cx + 12, { 3.0 })
+	speakerStack(cx - 26, { 3.4, 2.4 })
+	speakerStack(cx + 26, { 3.4, 2.4 })
 end
 
 ------------------------------------------------------------------ lighting truss
@@ -257,7 +260,7 @@ local function buildTruss(m)
 	local lights = Instance.new("Folder")
 	lights.Name = "PartyLights"
 	lights.Parent = m
-	local n = 12
+	local n = LIGHT_COUNT
 	for i = 1, n do
 		local x = xs[1] + span * (i - 0.5) / n
 		local aim = (i % 2 == 0) and Vector3.new(x, 0, FLOOR_Z0 + 8) or Vector3.new(x, STAGE_H, STAGE_FRONT - 4)
@@ -287,8 +290,8 @@ local function buildTruss(m)
 	label(banner, "★ BATCH REUNION PARTY ★", GOLD, Enum.Font.GothamBlack, UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.76), Enum.NormalId.Back)
 	label(banner, "★ BATCH REUNION PARTY ★", GOLD, Enum.Font.GothamBlack, UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.76), Enum.NormalId.Front)
 
-	-- two mirror balls over the front of the stage
-	for _, bx in ipairs({ cx - 10.5, cx + 10.5 }) do
+	-- four mirror balls over the front of the stage
+	for _, bx in ipairs({ cx - 24, cx - 10.5, cx + 10.5, cx + 24 }) do
 		local by = TRUSS_TOP - 3.2
 		rod(m, "BallChain", Vector3.new(bx, TRUSS_TOP - 0.4, front), Vector3.new(bx, by + 1, front), 0.1, METAL, Enum.Material.Metal)
 		local ball = part(m, "MirrorBall", Vector3.new(2, 2, 2), CFrame.new(bx, by, front), Color3.fromRGB(220, 225, 235), Enum.Material.Foil, Enum.PartType.Ball)
@@ -431,11 +434,14 @@ local function buildTables(m)
 	end
 end
 
------------------------------------------------------------------- the palms behind the stage
--- moved back a little so their leaves don't poke through the backdrop
+------------------------------------------------------------------ trees on the lawn
+-- the trees that stood where the stage, dance floor and tables go are moved
+-- to the south part of the lawn (undo() puts them back)
 local PALMS = {
-	{ Near = Vector3.new(59, 0, -162), Shift = Vector3.new(0, 0, -6) },
-	{ Near = Vector3.new(100, 0, -160), Shift = Vector3.new(0, 0, -6) },
+	{ Near = Vector3.new(-85, 0, -20), To = Vector3.new(-80, 0, 72) },   -- coconut palm
+	{ Near = Vector3.new(-150, 0, 0), To = Vector3.new(-158, 0, 84) },   -- coconut palm
+	{ Near = Vector3.new(-115, 0, 20), To = Vector3.new(-122, 0, 92) },  -- mango tree
+	{ Near = Vector3.new(-85, 0, 30), To = Vector3.new(-82, 0, 112) },   -- coconut palm
 }
 
 local function movePalms()
@@ -447,7 +453,7 @@ local function movePalms()
 			for _, palm in ipairs(PALMS) do
 				if (Vector3.new(p.X, 0, p.Z) - palm.Near).Magnitude < 4 then
 					t:SetAttribute("PS_OldPivot", t:GetPivot())
-					t:PivotTo(t:GetPivot() + palm.Shift)
+					t:PivotTo(t:GetPivot() + Vector3.new(palm.To.X - p.X, 0, palm.To.Z - p.Z))
 					break
 				end
 			end

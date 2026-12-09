@@ -26,8 +26,8 @@ Catalog.SPEED_MAX = 1.5
 Catalog.SPEED_STEP = 0.25
 
 -- where you can dance: the party corner (dance floor + stage), in studs
-Catalog.AREA_MIN = Vector3.new(54, -5, -154)
-Catalog.AREA_MAX = Vector3.new(108, 20, -104)
+Catalog.AREA_MIN = Vector3.new(-158, -5, -46)
+Catalog.AREA_MAX = Vector3.new(-82, 22, 16)
 
 Catalog.CATEGORIES = { "Party", "Hip-Hop", "Pop", "Shuffle", "Classic", "Chill", "Funny" }
 

@@ -11,6 +11,14 @@ The batchmates' party corner on the grass lot between the covered basketball cou
 - **DJ Batchmate booth** (place v32): walk up to the DJ table and press **E** ("Pick a Song"). A song list opens; tap a song and everyone at the party hears it, starting at the same moment. A sign above the table shows the song and who picked it. Each player can pick once every 8 seconds. When a song ends, the next one starts by itself. The Music: On / Off button still mutes it just for you.
 - A **Dances** button shows up on the dance floor and the stage. It opens a side list of 27 real looping dances (Party Dance, Groove, Hip Hop, Floss, Line Dance, Cha Cha, Samba, Shuffle, Break Dance, Robot and more). Pick one, press **Random** for a surprise, or **Stop**. Walking also stops the dance. The list sits on the right so you can watch yourself dance. Older blocky R6 avatars get the 3 classic dances. (Place v32: poses and short gestures were removed, only real dances are left.)
 
+## Moved to the west lawn and made bigger (place v50)
+The whole party area moved to the open grass between the west fence and the cafeteria, in front of the west building. The old lot by the court is empty grass now (the white east building stays next to the east fence).
+- **Stage:** 72 studs wide (was 52), x -156 to -84, with its back to the west building, facing the lawn (south). Wider tarp, 4 big speaker stacks plus 4 small ones, 16 party lights and 4 mirror balls.
+- **Dance floor:** 16 x 9 tiles (was 12 x 7), x -152 to -88, z -24 to 12.
+- **Tables:** 12 round tables with 48 chairs (was 6 and 24), in two groups with an aisle in the middle, south of the dance floor.
+- **Trees:** 3 coconut palms and the mango tree that stood there were moved further south on the lawn. `undo()` puts them back.
+- The Dance menu area (`DanceCatalog.AREA_MIN/MAX`), the party music zone (LobbyMusicClient "Party"), the DJ panel area (PartyStageClient) and the Dev panel's Party Stage and DJ Booth teleports all point to the new spot.
+- All the numbers are at the top of `ServerStorage.MapTools.PartyStage`. Change them and run `run()` again to move or resize it.
 > **Place v49:** the Dance menu was rebuilt (search, filters, favorites, speed, Sync Dance). See [dance-system-guide.md](dance-system-guide.md). The notes below are history.
 
 ## 73 dances and poses (place v48)
