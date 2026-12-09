@@ -126,6 +126,7 @@ new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.Layou
 local state = nil
 local currentTab = "Muse"
 local mottoPick = 1
+local stylePick = nil
 
 local function refreshState()
 	local ok, s = pcall(Request.InvokeServer, Request, "GetState")
@@ -267,7 +268,33 @@ local function drawRun()
 		end)
 	end
 	if running then
-		local w = button({ LayoutOrder = 4, Size = UDim2.new(1, -8, 0, 38), BackgroundColor3 = GREY, TextSize = 16, Text = "Step down (clears this week's votes)" }, body)
+		-- runway walk: pick a style, then walk
+		local srow = new("Frame", { LayoutOrder = 4, Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = PLUM, BorderSizePixel = 0 }, body)
+		round(srow, 10)
+		label({ Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 16), TextXAlignment = Enum.TextXAlignment.Left,
+			Font = Enum.Font.GothamBlack, TextColor3 = GOLD, Text = "RUNWAY STYLE (your poses at the end of the catwalk)" }, srow)
+		local sbar = new("Frame", { Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -20, 0, 30), BackgroundTransparency = 1 }, srow)
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }, sbar)
+		stylePick = Config.GetRunwayStyle(stylePick) and stylePick or (state.style or "Elegant")
+		for _, st in ipairs(Config.RUNWAY_STYLES) do
+			local sel = st.Id == stylePick
+			local sb = button({ Size = UDim2.new(1 / #Config.RUNWAY_STYLES, -4, 1, 0), TextSize = 15, Text = st.Name,
+				BackgroundColor3 = sel and GOLD or CHIP, TextColor3 = sel and PLUM_DARK or CREAM }, sbar)
+			sb.Activated:Connect(function()
+				stylePick = st.Id
+				drawTab()
+			end)
+		end
+		local walk = button({ LayoutOrder = 5, Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = Config.GetCategory(running).Color, TextSize = 19,
+			Text = "💃 Walk the Runway" }, body)
+		walk.Activated:Connect(function()
+			local ok, good, msg, s = pcall(Request.InvokeServer, Request, "Walk", stylePick)
+			if not ok then say("Didn't work. Try again!") return end
+			say(msg or "Done", 5)
+			if s then state = s end
+			if good then panel.Visible = false end
+		end)
+		local w = button({ LayoutOrder = 6, Size = UDim2.new(1, -8, 0, 38), BackgroundColor3 = GREY, TextSize = 16, Text = "Step down (clears this week's votes)" }, body)
 		local armed = 0
 		w.Activated:Connect(function()
 			if os.clock() - armed > 3 then
@@ -282,7 +309,8 @@ local function drawRun()
 			drawTab()
 		end)
 	end
-	note("Fair play: you can't vote for yourself, and each batchmate gets 1 vote a day per category.", 5)
+	note(running and "Walk the runway so batchmates can see you model, then ask for their votes! You can also press E at the back of the stage."
+		or "Fair play: you can't vote for yourself, and each batchmate gets 1 vote a day per category.", 7)
 end
 
 drawTab = function()
@@ -352,8 +380,165 @@ player:GetAttributeChangedSignal("PageantDance"):Connect(function()
 	end
 end)
 
+------------------------------------------------------------------ runway walk (when it's my turn)
+local walking = false
+local runwayStopped = false
+
+local function runwayWalk(styleId)
+	if walking then return end
+	walking, runwayStopped = true, false
+	panel.Visible = false
+	local style = Config.GetRunwayStyle(styleId) or Config.RUNWAY_STYLES[1]
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not (hum and hrp) then
+		walking = false
+		Event:FireServer("RunwayDone")
+		return
+	end
+	-- hold the movement keys while walking (so the walk isn't interrupted)
+	local CAS = game:GetService("ContextActionService")
+	CAS:BindActionAtPriority("PageantRunwayFreeze", function() return Enum.ContextActionResult.Sink end, false, 3000,
+		Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft,
+		Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump)
+	local controls
+	pcall(function()
+		local ps = player:FindFirstChild("PlayerScripts")
+		local pm = ps and ps:FindFirstChild("PlayerModule")
+		if pm then controls = require(pm):GetControls() end
+	end)
+	if controls then controls:Disable() end
+	local oldSpeed = hum.WalkSpeed
+	hum.WalkSpeed = 9
+	local animator = hum:FindFirstChildOfClass("Animator")
+	local r15 = hum.RigType == Enum.HumanoidRigType.R15
+
+	local function go(pos)
+		if runwayStopped then return end
+		local done = false
+		local c = hum.MoveToFinished:Connect(function() done = true end)
+		hum:MoveTo(pos)
+		local t = os.clock()
+		while not done and not runwayStopped and os.clock() - t < 8 do task.wait() end
+		c:Disconnect()
+	end
+	local function face(dir)
+		if runwayStopped or not hrp.Parent then return end
+		hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + dir)
+	end
+	local function hold(seconds)
+		local t = os.clock()
+		while os.clock() - t < seconds and not runwayStopped do task.wait() end
+	end
+	local function pose(id, seconds)
+		if runwayStopped then return end
+		Event:FireServer("RunwayPose")
+		local track
+		if r15 and animator then
+			local a = Instance.new("Animation")
+			a.AnimationId = "rbxassetid://" .. id
+			local ok, t = pcall(function() return animator:LoadAnimation(a) end)
+			if ok then track = t end
+		end
+		if track then
+			track.Priority = Enum.AnimationPriority.Action
+			track:Play(0.2)
+		end
+		hold(seconds)
+		if track then track:Stop(0.3) end
+	end
+
+	hold(0.6)
+	go(Vector3.new(88, 3, -152))
+	go(Vector3.new(88, 3, -121))
+	face(Vector3.new(0, 0, 1))
+	pose(style.Poses[1], 2.8)
+	face(Vector3.new(-1, 0, 0))
+	pose(style.Poses[2], 2.8)
+	face(Vector3.new(1, 0, 0))
+	pose(style.Poses[3], 2.8)
+	go(Vector3.new(88, 3, -150))
+	go(Vector3.new(88, 3, -163))
+	face(Vector3.new(0, 0, 1))
+	pose(style.Finale, 2.5)
+
+	hum.WalkSpeed = oldSpeed
+	if controls then controls:Enable() end
+	CAS:UnbindAction("PageantRunwayFreeze")
+	walking = false
+	if not runwayStopped then Event:FireServer("RunwayDone") end
+end
+
+------------------------------------------------------------------ "on the runway" banner for everyone
+local runBanner = new("Frame", { Name = "Runway", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.new(0, 460, 0, 76),
+	BackgroundColor3 = PLUM_DARK, BackgroundTransparency = 0.08, BorderSizePixel = 0, Visible = false, ZIndex = 15 }, gui)
+round(runBanner, 14)
+local runStroke = new("UIStroke", { Color = GOLD, Thickness = 2 }, runBanner)
+new("UISizeConstraint", { MaxSize = Vector2.new(460, 76) }, runBanner)
+local runImg = new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = CHIP, ZIndex = 16 }, runBanner)
+round(runImg, 28)
+local runTitle = label({ Position = UDim2.fromOffset(76, 8), Size = UDim2.new(1, -200, 0, 18), TextXAlignment = Enum.TextXAlignment.Left,
+	Font = Enum.Font.GothamBlack, TextColor3 = GOLD, Text = "💃 NOW ON THE RUNWAY", ZIndex = 16 }, runBanner)
+local runName = label({ Position = UDim2.fromOffset(76, 28), Size = UDim2.new(1, -200, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16, Text = "" }, runBanner)
+local runMotto = label({ Position = UDim2.fromOffset(76, 50), Size = UDim2.new(1, -200, 0, 16), TextXAlignment = Enum.TextXAlignment.Left,
+	Font = Enum.Font.GothamMedium, TextColor3 = MUTED, ZIndex = 16, Text = "" }, runBanner)
+local runVote = button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(110, 44), TextSize = 16,
+	Text = "Vote", ZIndex = 16 }, runBanner)
+local runFor = nil   -- { u, cat }
+
+runVote.Activated:Connect(function()
+	if not runFor or runFor.u == player.UserId then return end
+	runVote.Text = "..."
+	local ok, good, msg, s = pcall(Request.InvokeServer, Request, "Vote", runFor.cat, runFor.u)
+	if s then state = s end
+	say(ok and (msg or "Done") or "The ballot box didn't answer. Try again!", 5)
+	runVote.Text = (ok and good) and "Voted ✅" or "Vote"
+	if not (ok and good) and ok and msg and msg:find("task") then
+		runVote.Text = "🔒 Do a task"
+	end
+end)
+
+local function showRunway(u, name, cat, motto, yr)
+	local c = Config.GetCategory(cat)
+	if not c then return end
+	runFor = { u = u, cat = cat }
+	runImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. u .. "&w=150&h=150"
+	runName.Text = name .. "  •  " .. c.Name .. " candidate" .. (yr and ("  •  Batch " .. yr) or "")
+	runMotto.Text = "\"" .. (Config.MOTTOS[motto or 1] or "") .. "\""
+	runStroke.Color = c.Color
+	runVote.BackgroundColor3 = c.Color
+	if u == player.UserId then
+		runVote.Text, runVote.AutoButtonColor, runVote.BackgroundColor3 = "That's you!", false, GREY
+	else
+		runVote.Text, runVote.AutoButtonColor = "Vote " .. c.Name, true
+	end
+	runBanner.Visible = true
+end
+
+-- camera flashes from the audience when the walker poses
+local SHUTTER = "rbxassetid://9113678227"
+local function flashes()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - Vector3.new(88, 3, -138)).Magnitude > 120 then return end
+	local snd = new("Sound", { SoundId = SHUTTER, Volume = 0.35 }, workspace)
+	snd:Play()
+	game:GetService("Debris"):AddItem(snd, 3)
+	for i = 1, 5 do
+		task.delay(i * 0.12, function()
+			local side = (math.random() < 0.5) and -1 or 1
+			local pos = Vector3.new(88 + side * math.random(5, 9), math.random(30, 50) / 10, math.random(-147, -123))
+			local f = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.5, 0.5, 0.5), Material = Enum.Material.Neon, Color = Color3.new(1, 1, 1), Position = pos, CastShadow = false }, workspace)
+			new("PointLight", { Brightness = 6, Range = 10, Color = Color3.new(1, 1, 1) }, f)
+			game:GetService("Debris"):AddItem(f, 0.12)
+		end)
+	end
+end
+
 ------------------------------------------------------------------ messages from the server
-Event.OnClientEvent:Connect(function(kind, a, b)
+Event.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "Open" then
 		open(a)
 	elseif kind == "Notice" then
@@ -364,6 +549,16 @@ Event.OnClientEvent:Connect(function(kind, a, b)
 		if panel.Visible then refreshState() drawTasks() drawTab() end
 	elseif kind == "NewDay" then
 		if panel.Visible then refreshState() drawTasks() drawTab() end
+	elseif kind == "RunwayGo" then
+		task.spawn(runwayWalk, a)
+	elseif kind == "RunwayStop" then
+		runwayStopped = true
+	elseif kind == "RunwayStart" then
+		showRunway(a, b, c, d, e)
+	elseif kind == "RunwayEnd" then
+		if runFor and runFor.u == a then runBanner.Visible = false runFor = nil end
+	elseif kind == "RunwayFlash" then
+		flashes()
 	elseif kind == "Coronation" then
 		crownBanner.Text = a
 		crownBanner.Visible = true

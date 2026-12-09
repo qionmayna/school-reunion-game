@@ -33,6 +33,23 @@ C.CATEGORIES = {
 	{ Id = "Escort", Name = "Escort", Color = Color3.fromRGB(70, 120, 200) },
 }
 
+-- Runway walk: candidates walk the catwalk and strike 3 poses at the end,
+-- then a final pose back on the stage. Roblox's own emote animations
+-- (the same ones the Dance menu uses), so any game may play them.
+C.RUNWAY_COOLDOWN = 60       -- seconds before the same candidate can walk again
+C.RUNWAY_STYLES = {
+	{ Id = "Elegant", Name = "Elegant", Poses = { 10714061912, 10714293450, 10714372526 }, Finale = 10714061912 }, -- Curtsy, Twirl, Idol
+	{ Id = "Cool", Name = "Cool", Poses = { 10714389988, 10714349738, 10714349037 }, Finale = 10714389988 },    -- Salute, Swish, Greatest
+	{ Id = "Fun", Name = "Fun", Poses = { 10714359093, 10714091938, 5895324424 }, Finale = 10714378156 },       -- Hello, Fashionable, Jumping Cheer, Jumping Wave
+}
+
+function C.GetRunwayStyle(id)
+	for _, s in ipairs(C.RUNWAY_STYLES) do
+		if s.Id == id then return s end
+	end
+	return nil
+end
+
 -- Daily tasks. Stats = the progress names that other scripts already report
 -- to LegendsServer (through ServerStorage.LegendsAward / LegendsProgress).
 C.TASKS = {

@@ -47,3 +47,10 @@ touch the real game's votes.
 - **Clear today**: clears your task and votes for today.
 - **Crown preview**: shows the Muse sash and crown, then Escort, then off.
 - **Coronation FX**: plays the confetti and banner (no votes change).
+
+## Runway walk (v56)
+- Candidates press **Walk the Runway** in the *Run for it* tab (or E at the back of the stage).
+- Pick a style: Elegant, Cool or Fun (3 poses at the catwalk end + a final pose on stage).
+- One walker at a time, up to 6 in line, 60 s cooldown. Stage lights follow the walker.
+- Everyone sees a *Now on the runway* banner with a Vote button; camera flashes at each pose.
+

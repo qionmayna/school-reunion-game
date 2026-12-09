@@ -96,7 +96,7 @@ local profiles = {}   -- [player] = { day, done, dance, voted = { Muse = day, Es
 local canSave = {}
 
 local function newProfile()
-	return { v = 1, day = 0, done = false, dance = 0, voted = {}, run = nil, motto = 1 }
+	return { v = 1, day = 0, done = false, dance = 0, voted = {}, run = nil, motto = 1, style = "Elegant" }
 end
 
 local function tidy(p)
@@ -736,6 +736,7 @@ local function stateFor(player)
 		canVote = STUDIO or player.AccountAge >= Config.MIN_ACCOUNT_AGE_DAYS,
 		champion = championCat(player),
 		saving = canSave[player] == true,
+		style = p.style,
 	}
 end
 
@@ -859,6 +860,163 @@ Request.OnServerInvoke = function(player, action, ...)
 end
 
 ------------------------------------------------------------------------
+-- Runway walk: a candidate walks the catwalk and poses while everyone
+-- watches. One walker at a time (the rest wait in line). The walker's own
+-- screen does the walking and posing (PageantClient); the server picks who
+-- walks, moves them to the stage, aims the stage lights at them, and tells
+-- everyone who is on the runway (with a Vote button).
+------------------------------------------------------------------------
+local RUNWAY_START = CFrame.lookAt(Vector3.new(88, 6, -169), Vector3.new(88, 6, -150))
+local RUNWAY_MAX = 50       -- seconds before a walk is ended no matter what
+local runway = nil          -- { player, cat, token }
+local runwayQueue = {}      -- { { player, style } }
+local lastWalk = {}
+
+local heads = {}
+local function findHeads()
+	if not lawn then return end
+	local lenses = {}
+	for _, d in ipairs(lawn:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name == "Lens" then table.insert(lenses, d) end
+	end
+	for _, d in ipairs(lawn:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name == "MovingHead" then
+			local best, bd = nil, math.huge
+			for _, l in ipairs(lenses) do
+				local dist = (l.Position - d.Position).Magnitude
+				if dist < bd then best, bd = l, dist end
+			end
+			if best then table.insert(heads, { head = d, lens = best, pos = d.Position, home = d.CFrame, lensHome = best.CFrame }) end
+		end
+	end
+end
+findHeads()
+
+-- the stage lights follow the walker (nil = back to normal)
+local function aimHeads(target)
+	for _, h in ipairs(heads) do
+		local cf = target and CFrame.lookAt(h.pos, target) or h.home
+		h.head.CFrame = cf
+		h.lens.CFrame = target and (cf * CFrame.new(0, 0, -0.82)) or h.lensHome
+	end
+end
+
+local function runwayTag(player, cat, on)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not head then return end
+	local old = head:FindFirstChild("RunwayTag")
+	if old then old:Destroy() end
+	if not on then return end
+	local c = Config.GetCategory(cat)
+	local p = profiles[player]
+	local tag = new("BillboardGui", { Name = "RunwayTag", Size = UDim2.new(9, 0, 1.8, 0), StudsOffset = Vector3.new(0, 4.4, 0),
+		MaxDistance = 150, LightInfluence = 0, AlwaysOnTop = true }, head)
+	text(tag, { Size = UDim2.fromScale(1, 0.55), Font = Enum.Font.GothamBlack, TextColor3 = c.Color, TextStrokeTransparency = 0.3,
+		Text = "🎀 " .. string.upper(cat) .. " CANDIDATE" })
+	text(tag, { Size = UDim2.fromScale(1, 0.4), Position = UDim2.fromScale(0, 0.58), TextStrokeTransparency = 0.4,
+		Text = "\"" .. (Config.MOTTOS[p and p.motto or 1] or "") .. "\"" })
+end
+
+local function sparkle(n)
+	local point = lawn and lawn:FindFirstChild("ConfettiPoint", true)
+	if not point then return end
+	local e = point:FindFirstChild("RunwaySparkle") or new("ParticleEmitter", { Name = "RunwaySparkle", Rate = 0,
+		Lifetime = NumberRange.new(3, 4), Speed = NumberRange.new(3, 7), SpreadAngle = Vector2.new(50, 50), Acceleration = Vector3.new(0, -5, 0),
+		Drag = 1, RotSpeed = NumberRange.new(-180, 180), Size = NumberSequence.new(0.3), LightEmission = 0.4,
+		Color = ColorSequence.new(Color3.fromRGB(240, 150, 190), Color3.fromRGB(240, 200, 80)) }, point)
+	e:Emit(n)
+end
+
+local startNext
+
+local function endRunway(token)
+	if not runway or (token and runway.token ~= token) then return end
+	local r = runway
+	runway = nil
+	aimHeads(nil)
+	if r.player.Parent then
+		runwayTag(r.player, r.cat, false)
+		Event:FireClient(r.player, "RunwayStop")
+	end
+	Event:FireAllClients("RunwayEnd", r.player.UserId)
+	task.delay(2, startNext)
+end
+
+startNext = function()
+	if runway then return end
+	while #runwayQueue > 0 do
+		local q = table.remove(runwayQueue, 1)
+		local pl = q.player
+		local p = profiles[pl]
+		local hum = pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
+		if pl.Parent and p and p.run and hum and hum.Health > 0 then
+			local token = {}
+			runway = { player = pl, cat = p.run, token = token }
+			lastWalk[pl] = os.clock()
+			hum.Sit = false
+			pl.Character:PivotTo(RUNWAY_START)
+			runwayTag(pl, p.run, true)
+			local info = infoFor(pl)
+			Event:FireAllClients("RunwayStart", pl.UserId, info.n, p.run, info.m, info.yr)
+			Event:FireClient(pl, "RunwayGo", q.style)
+			for i, other in ipairs(runwayQueue) do
+				if other.player.Parent then notice(other.player, "You're #" .. i .. " in line for the runway. Get ready!") end
+			end
+			task.spawn(function()
+				while runway and runway.token == token do
+					local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+					if not (pl.Parent and hrp) then break end
+					aimHeads(hrp.Position)
+					task.wait(0.15)
+				end
+				endRunway(token)   -- they left or their character is gone
+			end)
+			task.delay(RUNWAY_MAX, function() endRunway(token) end)
+			return
+		end
+	end
+end
+
+function handlers.Walk(player, style)
+	local p = profiles[player]
+	if not (p and p.run) then return false, "Only candidates can walk the runway. Sign up in the \"Run for it\" tab first!" end
+	if Config.GetRunwayStyle(style) then p.style = style saveSoon(player) end
+	if runway and runway.player == player then return false, "You're on the runway now!" end
+	for i, q in ipairs(runwayQueue) do
+		if q.player == player then return false, "You're already in line (#" .. i .. ")." end
+	end
+	local wait = lastWalk[player] and (Config.RUNWAY_COOLDOWN - (os.clock() - lastWalk[player])) or 0
+	if wait > 0 then return false, "Catch your breath! You can walk again in " .. math.ceil(wait) .. "s." end
+	if #runwayQueue >= 6 then return false, "The line is full. Try again soon!" end
+	table.insert(runwayQueue, { player = player, style = p.style })
+	local now = runway == nil and #runwayQueue == 1
+	task.defer(startNext)
+	if now then return true, "Lights, camera... walk! 💃", stateFor(player) end
+	return true, "You're #" .. #runwayQueue .. " in line for the runway. Get ready!", stateFor(player)
+end
+
+Event.OnServerEvent:Connect(function(player, kind)
+	if not (runway and runway.player == player) then return end
+	if kind == "RunwayPose" then
+		local now = os.clock()
+		if runway.lastPose and now - runway.lastPose < 1 then return end
+		runway.lastPose = now
+		Event:FireAllClients("RunwayFlash", player.UserId)
+	elseif kind == "RunwayDone" then
+		sparkle(120)
+		endRunway(runway.token)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(pl)
+	for i = #runwayQueue, 1, -1 do
+		if runwayQueue[i].player == pl then table.remove(runwayQueue, i) end
+	end
+	lastWalk[pl] = nil
+	if runway and runway.player == pl then endRunway(runway.token) end
+end)
+
+------------------------------------------------------------------------
 -- Prompts on the lawn
 ------------------------------------------------------------------------
 local function addPrompt(part, action, object, tab)
@@ -874,6 +1032,15 @@ if lawn then
 	addPrompt(lawn:FindFirstChild("BallotBox", true), "Vote", "Ballot Booth", "Muse")
 	addPrompt(screenPart("Candidates"), "Run or see candidates", "Candidate Wall", "Run")
 	addPrompt(screenPart("HallOfFame"), "Open", "Muse & Escort", "Muse")
+	-- the back of the stage: candidates start their runway walk here
+	local mark = lawn:FindFirstChild("RunwayMark") or new("Part", { Name = "RunwayMark", Anchored = true, CanCollide = false, CanTouch = false,
+		CanQuery = false, Transparency = 1, Size = Vector3.new(1, 1, 1), Position = Vector3.new(88, 5, -166) }, lawn)
+	local walkPrompt = new("ProximityPrompt", { Name = "PageantPrompt", ActionText = "Walk the Runway", ObjectText = "Candidates", HoldDuration = 0.3,
+		MaxActivationDistance = 10, RequiresLineOfSight = false }, mark)
+	walkPrompt.Triggered:Connect(function(player)
+		local ok, msg = handlers.Walk(player, profiles[player] and profiles[player].style)
+		notice(player, msg or "", ok and "good" or "info")
+	end)
 else
 	warn("[Pageant] workspace.School.PageantLawn not found: run MapTools.PageantLawn")
 end
