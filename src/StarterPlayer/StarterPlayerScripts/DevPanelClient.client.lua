@@ -48,6 +48,7 @@ local TELEPORTS = {
 	{ "DJ Booth",         Vector3.new(-120, 7, -36.5) },
 	{ "Pageant Lawn",     Vector3.new(88, 4, -100) },
 	{ "School Entrance",  Vector3.new(0, 4, -164) },
+	{ "Cleaners' Duty",   Vector3.new(31, 5, -192) },
 	{ "School 2nd Floor", Vector3.new(20, 18, -184) },
 }
 

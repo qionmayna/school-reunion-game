@@ -60,6 +60,7 @@ C.TASKS = {
 	{ Id = "Canteen", Text = "Order and eat a meal at the canteen", Stats = { Foods = true, TableMeals = true } },
 	{ Id = "Photo", Text = "Take a photo at the Then & Now Photobooth", Stats = { Photos = true } },
 	{ Id = "Dance", Text = "Dance for 1 minute on the party floor", Dance = true },
+	{ Id = "Cleaners", Text = "Pass Ma'am Rosa's check on Cleaners' Duty (Room 103)", Stats = { CleanDuties = true } },
 }
 
 -- mottos a candidate can pick (picked from a list, so no chat filter is needed)

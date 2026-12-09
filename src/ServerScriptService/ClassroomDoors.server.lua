@@ -48,6 +48,10 @@ while true do
 		local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 		if hrp then table.insert(roots, hrp.Position) end
 	end
+	-- NPCs that walk through doors (like Ma'am in Cleaners' Duty) have the tag "DoorOpener"
+	for _, npc in ipairs(game:GetService("CollectionService"):GetTagged("DoorOpener")) do
+		if npc:IsA("BasePart") and npc:IsDescendantOf(workspace) then table.insert(roots, npc.Position) end
+	end
 	for door, info in pairs(doors) do
 		if not door.Parent then
 			doors[door] = nil
