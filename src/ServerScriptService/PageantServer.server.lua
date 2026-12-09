@@ -898,6 +898,9 @@ local function aimHeads(target)
 		local cf = target and CFrame.lookAt(h.pos, target) or h.home
 		h.head.CFrame = cf
 		h.lens.CFrame = target and (cf * CFrame.new(0, 0, -0.82)) or h.lensHome
+		-- the light beams are only on while someone is on the runway
+		local beam = h.lens:FindFirstChildOfClass("SpotLight")
+		if beam then beam.Enabled = target ~= nil end
 	end
 end
 

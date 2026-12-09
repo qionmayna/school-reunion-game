@@ -262,8 +262,25 @@ local function buildStage(m)
 	cyl(R, "Medallion", 0.08, 5.6, Vector3.new(CX, 3.0, -155), MAROON, Enum.Material.Fabric)
 	D(R, "StageSkirt", Vector3.new(34, 2.6, 0.2), Vector3.new(CX, 1.3, -155.9), MAROON, Enum.Material.Fabric)
 	D(R, "SkirtTrim", Vector3.new(34.2, 0.3, 0.3), Vector3.new(CX, 2.8, -155.9), GOLD, Enum.Material.Metal)
-	local led = D(R, "StageLED", Vector3.new(34, 0.14, 0.14), Vector3.new(CX, 3.02, -155.85), GOLD, Enum.Material.Neon)
-	led:SetAttribute("PageantGlow", true)
+	-- the glowing gold edge: straight on both sides, then around the front of the round apron
+	-- (it follows the gold trim instead of cutting straight across the half-circle)
+	local APRON_R = 7.05
+	for _, sx in ipairs({ -1, 1 }) do
+		local x0, x1 = CX + sx * APRON_R, CX + sx * 17
+		local led = D(R, "StageLED", Vector3.new(math.abs(x1 - x0), 0.14, 0.14), Vector3.new((x0 + x1) / 2, 3.02, -155.85), GOLD, Enum.Material.Neon)
+		led:SetAttribute("PageantGlow", true)
+	end
+	local n = 40
+	for i = 0, n - 1 do
+		local a = (i + 0.5) / n * math.pi      -- 0..180 degrees = the front half (toward +Z)
+		local pos = Vector3.new(CX + math.cos(a) * APRON_R, 3.02, -156 + math.sin(a) * APRON_R)
+		-- an opening where the catwalk starts, so the catwalk's edge lines flow into it
+		if math.abs(pos.X - CX) > 2.85 then
+			local seg = D(R, "StageLED", Vector3.new(0.14, 0.14, 2 * APRON_R * math.sin(math.pi / (2 * n)) + 0.03), pos, GOLD, Enum.Material.Neon)
+			seg.CFrame = CFrame.lookAt(pos, pos + Vector3.new(-math.sin(a), 0, math.cos(a)))
+			seg:SetAttribute("PageantGlow", true)
+		end
+	end
 	-- stairs at both front corners, with gold rails
 	for _, sx in ipairs({ -1, 1 }) do
 		local x = CX + sx * 13
@@ -355,6 +372,9 @@ local function buildStage(m)
 		light.Range = 45
 		light.Brightness = 4
 		light.Color = h[3]
+		-- off until someone walks the runway (PageantServer turns it on and aims it at them),
+		-- so it doesn't leave a colored glow spot on the stage
+		light.Enabled = false
 		light.Parent = lens
 	end
 
