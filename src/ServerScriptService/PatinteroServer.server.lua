@@ -445,6 +445,7 @@ local function runMatch(playerList)
 	else
 		tellAll(("It's a tie, %d - %d!"):format(m.Score.Blue, m.Score.Gold), "win")
 	end
+	for _, e in ipairs(m.Entries) do legend(e, "DashRounds") end   -- played a whole round (a pageant daily task)
 	setStatus(winner and (winner .. " wins! Next match soon...") or "Tie game! Next match soon...", -1)
 	task.wait(3)
 

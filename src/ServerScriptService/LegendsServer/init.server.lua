@@ -60,6 +60,11 @@ local award = ServerStorage:FindFirstChild("LegendsAward") or Instance.new("Bind
 award.Name = "LegendsAward"
 award.Parent = ServerStorage
 
+-- other scripts (like PageantServer's daily tasks) hear about every bit of progress here
+local progress = ServerStorage:FindFirstChild("LegendsProgress") or Instance.new("BindableEvent")
+progress.Name = "LegendsProgress"
+progress.Parent = ServerStorage
+
 local profiles = {}      -- [player] = saved data
 local canSave = {}       -- [player] = true if their data loaded properly
 local knownPhotos = {}   -- [photoId] = photo recipe (from players in this server)
@@ -217,6 +222,7 @@ local function checkTitles(player)
 end
 
 local function addStat(player, stat, n)
+	progress:Fire(player, stat, n or 1)
 	local p = profiles[player]
 	if not p then return end
 	p.stats[stat] = (p.stats[stat] or 0) + (n or 1)
@@ -231,6 +237,7 @@ local function setStatMax(player, stat, n)
 end
 
 local function addToSet(player, set, item)
+	progress:Fire(player, set, item)
 	local p = profiles[player]
 	if not p then return end
 	p.sets[set] = p.sets[set] or {}
@@ -599,6 +606,7 @@ function handlers.BoothChoice(player, kind, value)
 		c.yr = value
 		local p = profiles[player]
 		if p then p.batchYear = value end
+		player:SetAttribute("BatchYear", value)
 	else return false end
 	return true, c
 end
@@ -668,6 +676,7 @@ local function onPlayerAdded(player)
 	if player.Parent == nil then return end
 	profiles[player] = profile
 	canSave[player] = ok
+	player:SetAttribute("BatchYear", profile.batchYear)   -- the pageant boards show it
 	-- take the old pretend "Test Batchmate" figures (Studio testing) out of saved photos
 	local cleaned = false
 	for _, ph in ipairs(profile.album) do

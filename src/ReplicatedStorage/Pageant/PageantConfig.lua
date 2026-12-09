@@ -1,0 +1,131 @@
+--[[
+  PageantConfig  (ModuleScript in ReplicatedStorage.Pageant)
+  Settings for "Muse & Escort of the Week". The server and the screens
+  both read this.
+
+  How it works:
+   - Every day there are 3 "tasks of the day" (the same for everyone).
+     Do any 1 of them and your votes for today unlock:
+     1 vote for a Muse and 1 vote for an Escort.
+   - Anyone can run for Muse or Escort at the Candidate Wall.
+     You can't vote for yourself.
+   - Votes add up all week. Every Saturday at 00:00 (Philippine time)
+     the week ends: the top Muse and the top Escort are crowned, go up
+     on the Hall of Fame, and wear a sash and crown all next week.
+     Then voting starts again from zero.
+]]
+
+local C = {}
+
+-- days and weeks follow this time zone (8 = Philippine time, UTC+8)
+C.TZ_OFFSET_HOURS = 8
+-- the week starts (and the votes reset) on this day at 00:00. 0 = Sunday ... 6 = Saturday
+C.RESET_WEEKDAY = 6
+
+C.TASKS_PER_DAY = 3          -- how many tasks are offered each day (do 1 of them)
+C.DANCE_SECONDS = 60         -- the dance task: dance this long on the party floor
+C.MIN_ACCOUNT_AGE_DAYS = 3   -- brand-new accounts can't vote (stops throwaway accounts)
+C.BALLOT_SIZE = 40           -- most candidates shown on the ballot, per category
+C.HALL_SIZE = 12             -- weeks kept on the Hall of Fame
+
+C.CATEGORIES = {
+	{ Id = "Muse", Name = "Muse", Color = Color3.fromRGB(224, 92, 150) },
+	{ Id = "Escort", Name = "Escort", Color = Color3.fromRGB(70, 120, 200) },
+}
+
+-- Daily tasks. Stats = the progress names that other scripts already report
+-- to LegendsServer (through ServerStorage.LegendsAward / LegendsProgress).
+C.TASKS = {
+	{ Id = "Patintero", Text = "Play a round of Patintero Dash at the court", Stats = { DashRounds = true, DashTrips = true, DashTags = true, DashWins = true } },
+	{ Id = "QuietPlease", Text = "Return a book in Quiet Please! at the library", Stats = { BooksReturned = true, QuietWins = true } },
+	{ Id = "Memory", Text = "Finish Ma'am Grace's Memory Check (Guidance Office)", Stats = { MemoryRounds = true, MemoryPasses = true } },
+	{ Id = "SlamBook", Text = "Sign a Slam Book page (Guidance Office)", Stats = { SlamEntries = true } },
+	{ Id = "Canteen", Text = "Order and eat a meal at the canteen", Stats = { Foods = true, TableMeals = true } },
+	{ Id = "Photo", Text = "Take a photo at the Then & Now Photobooth", Stats = { Photos = true } },
+	{ Id = "Dance", Text = "Dance for 1 minute on the party floor", Dance = true },
+}
+
+-- mottos a candidate can pick (picked from a list, so no chat filter is needed)
+C.MOTTOS = {
+	"Vote for me, I shared my baon!",
+	"Once a Legend, always a Legend.",
+	"I never copied my seatmate's homework. Promise!",
+	"Class clown then, class crown now!",
+	"I'll bring back recess. Vote wisely!",
+	"Still knows the school hymn by heart.",
+	"Your friendly neighborhood Patintero champ.",
+	"Ganda/pogi points since Grade 1.",
+	"I survived Ma'am's surprise quizzes.",
+	"For a reunion full of good vibes!",
+	"Kain muna bago vote!",
+	"Proud batchmate, proud candidate.",
+}
+
+------------------------------------------------------------------ time helpers
+local DAY = 86400
+local WEEK = 7 * DAY
+-- 1 Jan 1970 was a Thursday (weekday 4); how many days after it the first reset day was
+local FIRST_RESET = ((C.RESET_WEEKDAY - 4) % 7) * DAY
+
+local function localTime(t)
+	return (t or os.time()) + C.TZ_OFFSET_HOURS * 3600
+end
+
+function C.DayId(t)
+	return math.floor(localTime(t) / DAY)
+end
+
+function C.WeekId(t)
+	return math.floor((localTime(t) - FIRST_RESET) / WEEK)
+end
+
+-- the real time (os.time) when this week ends and the votes reset
+function C.WeekEndsAt(week)
+	return (week + 1) * WEEK + FIRST_RESET - C.TZ_OFFSET_HOURS * 3600
+end
+
+-- "Dec 12" for the first day of a week
+function C.WeekLabel(week)
+	return (os.date("!%b %d", week * WEEK + FIRST_RESET):gsub(" 0", " "))
+end
+
+-- the same 3 tasks for everyone on a given day
+function C.TasksForDay(day)
+	local r = Random.new(day * 7919 + 13)
+	local order = {}
+	for i = 1, #C.TASKS do order[i] = i end
+	for i = #order, 2, -1 do
+		local j = r:NextInteger(1, i)
+		order[i], order[j] = order[j], order[i]
+	end
+	local out = {}
+	for i = 1, math.min(C.TASKS_PER_DAY, #order) do out[i] = C.TASKS[order[i]] end
+	return out
+end
+
+function C.GetTask(id)
+	for _, t in ipairs(C.TASKS) do
+		if t.Id == id then return t end
+	end
+	return nil
+end
+
+function C.GetCategory(id)
+	for _, c in ipairs(C.CATEGORIES) do
+		if c.Id == id then return c end
+	end
+	return nil
+end
+
+-- "2d 5h" until a time
+function C.TimeLeft(untilTime, now)
+	local s = math.max(0, untilTime - (now or os.time()))
+	local d = math.floor(s / DAY)
+	local h = math.floor((s % DAY) / 3600)
+	local m = math.floor((s % 3600) / 60)
+	if d > 0 then return d .. "d " .. h .. "h" end
+	if h > 0 then return h .. "h " .. m .. "m" end
+	return m .. "m"
+end
+
+return C

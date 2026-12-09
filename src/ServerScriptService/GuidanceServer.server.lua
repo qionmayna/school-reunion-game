@@ -325,6 +325,7 @@ local function runQuiz(player)
 	end
 	refreshBoard()
 
+	give(player, "MemoryRounds", 1)   -- finished a round (a pageant daily task)
 	local passed = score >= PASS_SCORE
 	if passed then give(player, "MemoryPasses", 1) end
 	local line

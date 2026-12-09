@@ -14,6 +14,8 @@
   Buttons that need the server go through ReplicatedStorage.DevPanel.Request:
    - Titles: give yourself every title / reset your titles and progress
    - DJ booth: force unlock, force lock, normal rules, skip to the next song
+   - Pageant: finish today's task, clear today's task and votes, preview the sash and crown,
+     play the coronation effect
    - Heal, Respawn
   Teleport, Fly and Speed run on your own screen (DevPanelClient).
 ]]
@@ -73,6 +75,12 @@ request.OnServerInvoke = function(player, action, arg)
 		if not hook then return false, "DJ booth isn't ready yet" end
 		hook:Fire("next", player.DisplayName)
 		return true, "Skipped to the next song"
+
+	elseif action == "Pageant" then
+		local hook = ServerStorage:FindFirstChild("PageantDev")
+		if not hook then return false, "Pageant isn't ready yet" end
+		if arg ~= "CompleteTask" and arg ~= "ResetToday" and arg ~= "CrownMe" and arg ~= "Coronation" then return false, "Bad request" end
+		return hook:Invoke(player, arg)
 
 	elseif action == "Heal" then
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")

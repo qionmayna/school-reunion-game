@@ -46,6 +46,7 @@ local TELEPORTS = {
 	{ "Court / Patintero", Vector3.new(0, 5, -100) },
 	{ "Party Stage",      Vector3.new(-120, 6, -6) },
 	{ "DJ Booth",         Vector3.new(-120, 7, -36.5) },
+	{ "Pageant Lawn",     Vector3.new(88, 4, -100) },
 	{ "School Entrance",  Vector3.new(0, 4, -164) },
 	{ "School 2nd Floor", Vector3.new(20, 18, -184) },
 }
@@ -236,6 +237,17 @@ buttonRow({
 	{ "Lock", function() server("DJForce", "lock") end, RED },
 	{ "Normal", function() server("DJForce", "normal") end },
 	{ "Next song", function() server("DJNext") end },
+})
+
+------------------------------------------------------------------ PAGEANT
+heading("MUSE & ESCORT (your real saved votes)")
+buttonRow({
+	{ "Finish task", function() server("Pageant", "CompleteTask") end, GREEN },
+	{ "Clear today", function() server("Pageant", "ResetToday") end, RED },
+})
+buttonRow({
+	{ "Crown preview", function() server("Pageant", "CrownMe") end },
+	{ "Coronation FX", function() server("Pageant", "Coronation") end },
 })
 
 ------------------------------------------------------------------ PLAYER
