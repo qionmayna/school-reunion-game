@@ -487,8 +487,11 @@ local function bench(F, x0, x1, z)
 	local w = x1 - x0
 	local xc = (x0 + x1) / 2
 	deco(M2, "Back", Vector3.new(w, 2, 0.3), CFrame.new(xc, 3.3, z + 0.95), BLUE, Enum.Material.SmoothPlastic)
-	for x = x0 + 0.4, x1 - 0.3, (w - 0.7) / 3 do
-		part(M2, "Leg", Vector3.new(0.25, 1.7, 1.5), Vector3.new(x, 1.1, z + 0.2), STEEL, Enum.Material.Metal)
+	-- 4 legs, evenly spaced, the outer two under the ends of the seat
+	-- (counted with a whole number, so the last leg is never skipped)
+	for i = 0, 3 do
+		local x = x0 + 0.8 + i * (w - 1.6) / 3
+		part(M2, "Leg", Vector3.new(0.4, 1.7, 1.3), Vector3.new(x, 1.1, z + 0.1), STEEL, Enum.Material.Metal)
 	end
 	local n = math.floor(w / 2.6)
 	for k = 0, n - 1 do

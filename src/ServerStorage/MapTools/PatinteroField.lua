@@ -135,8 +135,9 @@ function Field.build()
 	local board = Instance.new("Model")
 	board.Name = "PatinteroScoreboard"
 	board.Parent = root
+	-- the posts hold the board up from the back (the court side is +Z)
 	for _, x in ipairs({ -7.5, 7.5 }) do
-		part(board, "Post", Vector3.new(0.8, 9, 0.8), CFrame.new(x, F.FLOOR_Y + 4.5, -149), Color3.fromRGB(60, 60, 66), Enum.Material.Metal)
+		part(board, "Post", Vector3.new(0.8, 9, 0.8), CFrame.new(x, F.FLOOR_Y + 4.5, -149.75), Color3.fromRGB(60, 60, 66), Enum.Material.Metal)
 	end
 	local face = part(board, "Board", Vector3.new(17, 6.5, 0.5), CFrame.new(0, F.FLOOR_Y + 8, -149) * CFrame.Angles(0, math.pi, 0), PLUM)
 	local trim = part(board, "Trim", Vector3.new(17.6, 7.1, 0.4), CFrame.new(0, F.FLOOR_Y + 8, -149.1), GOLD, Enum.Material.Metal)
