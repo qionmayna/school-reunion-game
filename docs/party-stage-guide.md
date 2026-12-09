@@ -11,6 +11,9 @@ The batchmates' party corner on the grass lot between the covered basketball cou
 - **DJ Batchmate booth** (place v32): walk up to the DJ table and press **E** ("Pick a Song"). A song list opens; tap a song and everyone at the party hears it, starting at the same moment. A sign above the table shows the song and who picked it. Each player can pick once every 8 seconds. When a song ends, the next one starts by itself. The Music: On / Off button still mutes it just for you.
 - A **Dances** button shows up on the dance floor and the stage. It opens a side list of 27 real looping dances (Party Dance, Groove, Hip Hop, Floss, Line Dance, Cha Cha, Samba, Shuffle, Break Dance, Robot and more). Pick one, press **Random** for a surprise, or **Stop**. Walking also stops the dance. The list sits on the right so you can watch yourself dance. Older blocky R6 avatars get the 3 classic dances. (Place v32: poses and short gestures were removed, only real dances are left.)
 
+## New building on the west lawn (place v51)
+A copy of the north-west building now stands at the south end of the west lawn, between the party tables and the front fence (`Campus.SouthWestBuilding`, centre x -118, z 105, turned to face the party). Two palms were moved aside and the mango tree now stands at (-108, 70). Build or undo it with `ServerStorage.MapTools.WestLawnBuilding`.
+
 ## Moved to the west lawn and made bigger (place v50)
 The whole party area moved to the open grass between the west fence and the cafeteria, in front of the west building. The old lot by the court is empty grass now (the white east building stays next to the east fence).
 - **Stage:** 72 studs wide (was 52), x -156 to -84, with its back to the west building, facing the lawn (south). Wider tarp, 4 big speaker stacks plus 4 small ones, 16 party lights and 4 mirror balls.

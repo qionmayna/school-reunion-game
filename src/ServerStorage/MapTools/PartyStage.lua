@@ -440,7 +440,7 @@ end
 local PALMS = {
 	{ Near = Vector3.new(-85, 0, -20), To = Vector3.new(-80, 0, 72) },   -- coconut palm
 	{ Near = Vector3.new(-150, 0, 0), To = Vector3.new(-158, 0, 84) },   -- coconut palm
-	{ Near = Vector3.new(-115, 0, 20), To = Vector3.new(-122, 0, 92) },  -- mango tree
+	{ Near = Vector3.new(-115, 0, 20), To = Vector3.new(-108, 0, 70) },  -- mango tree (clear of the west lawn building)
 	{ Near = Vector3.new(-85, 0, 30), To = Vector3.new(-82, 0, 112) },   -- coconut palm
 }
 
