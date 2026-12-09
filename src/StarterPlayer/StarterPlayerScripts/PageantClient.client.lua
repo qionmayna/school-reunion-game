@@ -537,6 +537,22 @@ local function flashes()
 	end
 end
 
+-- the audience cheers and whistles when a walk ends (Pro Sound Effects, free to use in Roblox)
+local CHEER = "rbxassetid://9120974365"
+local WHISTLE = "rbxassetid://9125997043"
+local function cheer()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - Vector3.new(88, 3, -138)).Magnitude > 120 then return end
+	for _, s in ipairs({ { CHEER, 0.5, 0 }, { WHISTLE, 0.3, 0.6 } }) do
+		task.delay(s[3], function()
+			local snd = new("Sound", { SoundId = s[1], Volume = s[2] }, workspace)
+			snd:Play()
+			game:GetService("Debris"):AddItem(snd, 12)
+		end)
+	end
+end
+
 ------------------------------------------------------------------ messages from the server
 Event.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "Open" then
@@ -557,6 +573,7 @@ Event.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 		showRunway(a, b, c, d, e)
 	elseif kind == "RunwayEnd" then
 		if runFor and runFor.u == a then runBanner.Visible = false runFor = nil end
+		if b then cheer() end
 	elseif kind == "RunwayFlash" then
 		flashes()
 	elseif kind == "Coronation" then

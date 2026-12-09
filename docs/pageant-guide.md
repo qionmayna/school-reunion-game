@@ -54,3 +54,8 @@ touch the real game's votes.
 - One walker at a time, up to 6 in line, 60 s cooldown. Stage lights follow the walker.
 - Everyone sees a *Now on the runway* banner with a Vote button; camera flashes at each pose.
 
+
+## Lawn music (v57)
+- LobbyMusicClient zone **Pageant** (x 58..118, z -180..-68): 3 DistroKid catwalk tracks + soft theatre crowd (Pro Sound Effects). Fades in/out; the Music On/Off button works here too.
+- A finished runway walk plays a crowd cheer + whistle for players near the lawn.
+

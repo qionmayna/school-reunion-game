@@ -929,7 +929,7 @@ end
 
 local startNext
 
-local function endRunway(token)
+local function endRunway(token, finished)
 	if not runway or (token and runway.token ~= token) then return end
 	local r = runway
 	runway = nil
@@ -938,7 +938,7 @@ local function endRunway(token)
 		runwayTag(r.player, r.cat, false)
 		Event:FireClient(r.player, "RunwayStop")
 	end
-	Event:FireAllClients("RunwayEnd", r.player.UserId)
+	Event:FireAllClients("RunwayEnd", r.player.UserId, finished == true)
 	task.delay(2, startNext)
 end
 
@@ -1004,7 +1004,7 @@ Event.OnServerEvent:Connect(function(player, kind)
 		Event:FireAllClients("RunwayFlash", player.UserId)
 	elseif kind == "RunwayDone" then
 		sparkle(120)
-		endRunway(runway.token)
+		endRunway(runway.token, true)
 	end
 end)
 

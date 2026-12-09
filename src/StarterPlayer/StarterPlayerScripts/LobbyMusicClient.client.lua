@@ -1,7 +1,7 @@
 --[[
   LobbyMusicClient  (LocalScript in StarterPlayerScripts)
   ---------------------------------------------------------------
-  Background sound for three places:
+  Background sound for four places (plus PAGEANT: catwalk music and a soft audience):
    - LOBBY: cheerful music.
    - CANTEEN: soft music plus the sound of people chatting and plates clinking.
    - PARTY: the song picked at the DJ Batchmate booth on the party stage
@@ -41,6 +41,17 @@ local ZONES = {
 			{ Id = 1836905105, Name = "Day Off" },
 		},
 		Ambience = { Id = 9119445848, Volume = 0.35 }, -- dining room chatter + plates
+	},
+	Pageant = {
+		-- the Muse & Escort lawn: stage, catwalk, gazebo and the red-carpet entrance
+		Min = Vector3.new(58, -10, -180), Max = Vector3.new(118, 60, -68),
+		Volume = 0.3,
+		Tracks = {
+			{ Id = 94990469549032, Name = "Runway Model (Fashion Walk)" },
+			{ Id = 78462872090186, Name = "Velvet Catwalk Dreams" },
+			{ Id = 140004927867614, Name = "Night Fashion" },
+		},
+		Ambience = { Id = 9119996106, Volume = 0.22 }, -- soft audience chatter
 	},
 	Party = {
 		-- the party stage, dance floor and party tables on the lawn between the west fence and the cafeteria
