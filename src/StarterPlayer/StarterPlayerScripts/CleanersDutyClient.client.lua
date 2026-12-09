@@ -50,7 +50,7 @@ local timer = new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDi
 local row = new("Frame", { Position = UDim2.fromOffset(10, 36), Size = UDim2.new(1, -20, 0, 32), BackgroundTransparency = 1 }, card)
 new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }, row)
 local chips = {}
-for i, c in ipairs({ { "Swept", "SweepGoal", "🧹 Floor" }, { "Wiped", "WipeGoal", "🪟 Windows" }, { "Fixed", "FixGoal", "🪑 Chairs" } }) do
+for i, c in ipairs({ { "Swept", "SweepGoal", "🧹 Floor" }, { "Wiped", "WipeGoal", "✨ Windows" }, { "Fixed", "FixGoal", "🪑 Chairs" } }) do
 	local chip = new("TextLabel", { LayoutOrder = i, Size = UDim2.new(1 / 3, -4, 1, 0), BackgroundColor3 = GREEN, Font = Enum.Font.GothamBold,
 		TextScaled = true, TextColor3 = CHALK, Text = "" }, row)
 	round(chip, 8)

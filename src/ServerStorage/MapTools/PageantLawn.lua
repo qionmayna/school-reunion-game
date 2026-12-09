@@ -431,9 +431,29 @@ local function buildCatwalk(m)
 	cyl(R, "EndRing", 0.06, 8.6, Vector3.new(CX, 3.0, z1), GOLD, Enum.Material.Metal)
 	cyl(R, "EndCarpet", 0.08, 8, Vector3.new(CX, 3.0, z1), MAROON, Enum.Material.Fabric)
 	D(R, "Carpet", Vector3.new(3, 0.08, len), Vector3.new(CX, 3.0, zc), MAROON, Enum.Material.Fabric)
+	-- glowing gold lines: along both edges of the catwalk, then around the round
+	-- end platform (outer rim + the inner gold ring) instead of across it
+	local OUTER, INNER = 5.85, 4.3
+	local ledEnd = z1 - math.sqrt(OUTER ^ 2 - 2.85 ^ 2)
+	local ledLen, ledZ = math.abs(z0 - ledEnd), (z0 + ledEnd) / 2
+	local function glowRing(radius, y, gap)
+		local n = 56
+		for i = 0, n - 1 do
+			local a = (i + 0.5) / n * math.pi * 2
+			local pos = Vector3.new(CX + math.cos(a) * radius, y, z1 + math.sin(a) * radius)
+			-- leave an opening where the catwalk joins, so the edge lines flow into the ring
+			if not (gap and pos.Z < z1 and math.abs(pos.X - CX) < gap) then
+				local seg = D(R, "RingLED", Vector3.new(0.14, 0.12, 2 * radius * math.sin(math.pi / n) + 0.03), pos, GOLD, Enum.Material.Neon)
+				seg.CFrame = CFrame.lookAt(pos, pos + Vector3.new(-math.sin(a), 0, math.cos(a)))
+				seg:SetAttribute("PageantGlow", true)
+			end
+		end
+	end
+	glowRing(OUTER, 3.03, 2.85)
+	glowRing(INNER, 3.07)
 	for _, sx in ipairs({ -1, 1 }) do
 		D(R, "SideTrim", Vector3.new(0.1, 0.3, len), Vector3.new(CX + sx * 3.05, 2.8, zc), GOLD, Enum.Material.Metal)
-		local led = D(R, "EdgeLED", Vector3.new(0.14, 0.12, len), Vector3.new(CX + sx * 2.85, 3.03, zc), GOLD, Enum.Material.Neon)
+		local led = D(R, "EdgeLED", Vector3.new(0.14, 0.12, ledLen), Vector3.new(CX + sx * 2.85, 3.03, ledZ), GOLD, Enum.Material.Neon)
 		led:SetAttribute("PageantGlow", true)
 		local k = 0
 		for z = -147, -125, 3 do
@@ -450,10 +470,12 @@ local function buildCatwalk(m)
 	flowerArch(R, -131)
 
 	-- gold chairs on both sides, facing the catwalk
+	-- (none within 9 studs of the round platform's center, so it has room around it)
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, off in ipairs({ 5.5, 7.5 }) do
 			for z = -147, -123, 2 do
-				if z ~= -143 and z ~= -131 then
+				local nearPlatform = (Vector3.new(off, 0, z - z1)).Magnitude < 9
+				if z ~= -143 and z ~= -131 and not nearPlatform then
 					chair(R, Vector3.new(CX + sx * off, 0, z), Vector3.new(-sx, 0, 0))
 				end
 			end

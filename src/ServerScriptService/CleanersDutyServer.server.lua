@@ -69,6 +69,7 @@ local helpers = {}   -- [player] = chores done this round
 local chairs = {}    -- { model, home, seat }
 local prompts = {}
 local choreDone = {}  -- [prompt] = function(player) that does that chore
+local choreWork = {}  -- [prompt] = function(player) that starts the cleaning move (for tests)
 
 local function inZone(pos)
 	local rel = zone.CFrame:PointToObjectSpace(pos)
@@ -163,35 +164,118 @@ local function takeWalis(player)
 	end
 end
 
--- swish the broom left and right while the player holds E
-local function swing(player, on)
-	swinging[player] = on and ((swinging[player] or 0) + 1) or nil
-	if not on then
-		local t = walisOf(player)
-		if t then t.Grip = GRIP end
-		return
+------------------------------------------------------------------------ cleaning moves
+-- While a player holds E on a chore, their right arm does the work (IKControl,
+-- Roblox's built-in arm reaching, made here so everyone sees it):
+--   sweep = broom down, hand swishing left and right low in front
+--   wipe  = a basahan (rag) in hand, wiping circles on the window
+--   chair = the right hand pushing the chair back in place
+-- The target the hand follows is an attachment on the player's root part.
+
+local function makeRag(hand)
+	local rag = new("Part", { Name = "Basahan", Size = Vector3.new(0.75, 0.1, 0.6), Color = Color3.fromRGB(235, 200, 80),
+		Material = Enum.Material.Fabric, CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = false,
+		CFrame = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.05, 0) })
+	-- the red checks of a classic Filipino basahan
+	for i = -1, 1, 2 do
+		local stripe = new("Part", { Name = "Stripe", Size = Vector3.new(0.77, 0.11, 0.1), Color = Color3.fromRGB(200, 50, 50),
+			Material = Enum.Material.Fabric, CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = false,
+			CFrame = rag.CFrame * CFrame.new(0, 0, i * 0.15) }, rag)
+		new("WeldConstraint", { Part0 = rag, Part1 = stripe }, stripe)
 	end
-	local token = swinging[player]
-	local tool = giveWalis(player, true)
+	new("WeldConstraint", { Part0 = hand, Part1 = rag }, rag)
+	rag.Parent = hand
+	return rag
+end
+
+local function stopWork(player)
+	local w = swinging[player]
+	swinging[player] = nil
+	if not w then return end
+	if w.ik and w.ik.Parent then
+		local ik = w.ik
+		TweenService:Create(ik, TweenInfo.new(0.2), { Weight = 0 }):Play()
+		task.delay(0.25, function() ik:Destroy() end)
+	end
+	if w.target then w.target:Destroy() end
+	if w.rag then w.rag:Destroy() end
+	if w.tool and w.tool.Parent then w.tool.Grip = GRIP end
+end
+
+local function startWork(player, kind, focus)
+	stopWork(player)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not (hum and hrp) then return end
+	local w = { kind = kind }
+	swinging[player] = w
+
+	-- turn to face the chore
+	local look = Vector3.new(focus.X, hrp.Position.Y, focus.Z)
+	if (look - hrp.Position).Magnitude > 0.5 then
+		hrp.CFrame = CFrame.lookAt(hrp.Position, look)
+	end
+
+	if kind == "sweep" then
+		w.tool = giveWalis(player, true)
+	else
+		hum:UnequipTools()
+	end
+
+	local upper = char:FindFirstChild("RightUpperArm") or char:FindFirstChild("Right Arm")
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	if not (upper and hand) then return end
+	if kind == "wipe" then w.rag = makeRag(hand) end
+
+	w.target = new("Attachment", { Name = "CleanTarget" }, hrp)
+	w.ik = new("IKControl", { Name = "CleanIK", Type = Enum.IKControlType.Position, ChainRoot = upper, EndEffector = hand,
+		Target = w.target, Weight = 0, SmoothTime = 0.06, Priority = 6 }, hum)
+	TweenService:Create(w.ik, TweenInfo.new(0.2), { Weight = 1 }):Play()
+
+	-- how far the arm can reach (scaled for small and big avatars)
+	local reach = (upper.Size.Y + hand.Size.Y) * 1.9
 	task.spawn(function()
-		local side = 1
-		while swinging[player] == token and tool and tool.Parent do
-			tool.Grip = GRIP * CFrame.Angles(0, 0, math.rad(28 * side)) * CFrame.new(0.3 * side, 0, 0)
-			side = -side
-			task.wait(0.16)
+		local t0 = os.clock()
+		while swinging[player] == w and hrp.Parent do
+			local t = os.clock() - t0
+			local shoulder = hrp.CFrame:PointToObjectSpace(upper.Position)
+			local p
+			if kind == "sweep" then
+				-- low and in front, swishing left and right
+				p = Vector3.new(shoulder.X + math.sin(t * 8) * reach * 0.45, -reach * 0.55, -reach * 0.75)
+				if w.tool and w.tool.Parent then
+					w.tool.Grip = GRIP * CFrame.Angles(0, 0, math.rad(math.sin(t * 8) * 18))
+				end
+			elseif kind == "wipe" then
+				-- reach toward the glass, then small circles
+				local aim = hrp.CFrame:PointToObjectSpace(Vector3.new(focus.X, math.clamp(focus.Y, hrp.Position.Y - 1, hrp.Position.Y + reach), focus.Z))
+				local dir = aim - shoulder
+				local base = shoulder + dir.Unit * math.min(dir.Magnitude, reach * 0.95)
+				p = base + Vector3.new(math.cos(t * 9) * reach * 0.22, math.sin(t * 9) * reach * 0.22, 0)
+			else
+				-- push the chair back: reach down to it, push, push
+				local aim = hrp.CFrame:PointToObjectSpace(focus)
+				local dir = aim - shoulder
+				local base = shoulder + dir.Unit * math.min(dir.Magnitude, reach * 0.9)
+				p = base + Vector3.new(0, 0, (math.sin(t * 12) * 0.5 + 0.5) * reach * 0.2)
+			end
+			w.target.Position = p
+			task.wait(1 / 30)
 		end
-		if tool and tool.Parent then tool.Grip = GRIP end
 	end)
 end
 
+
 ------------------------------------------------------------------------ prompts
-local function addPrompt(part, action, object, hold, onDone, isSweep)
+-- kind = "sweep" / "wipe" / "chair"; focus() = the point the hand works on
+local function addPrompt(part, action, object, hold, onDone, kind, focus)
 	local pr = new("ProximityPrompt", { Name = "CleanPrompt", ActionText = action, ObjectText = object, HoldDuration = hold,
 		MaxActivationDistance = 6, RequiresLineOfSight = false, Style = Enum.ProximityPromptStyle.Default }, part)
-	if isSweep then
-		pr.PromptButtonHoldBegan:Connect(function(pl) swing(pl, true) end)
-		pr.PromptButtonHoldEnded:Connect(function(pl) swing(pl, false) end)
-	end
+	pr.PromptButtonHoldBegan:Connect(function(pl)
+		if folder:GetAttribute("Phase") == "Cleaning" then startWork(pl, kind, focus()) end
+	end)
+	pr.PromptButtonHoldEnded:Connect(function(pl) stopWork(pl) end)
 	local function finish(pl)
 		if folder:GetAttribute("Phase") ~= "Cleaning" then return false end
 		if pr.Parent == nil or pr:GetAttribute("Done") then return false end
@@ -202,11 +286,13 @@ local function addPrompt(part, action, object, hold, onDone, isSweep)
 		return true
 	end
 	pr.Triggered:Connect(function(pl)
-		if isSweep then swing(pl, false) end
+		stopWork(pl)
 		finish(pl)
 	end)
 	table.insert(prompts, pr)
 	choreDone[pr] = finish
+	pr:SetAttribute("Kind", kind)
+	choreWork[pr] = function(pl) startWork(pl, kind, focus()) end
 	return pr
 end
 
@@ -285,7 +371,7 @@ local function spawnDirt()
 			DIRT_KINDS[(made % #DIRT_KINDS) + 1](m, at)
 			local spot = P(m, { Name = "DirtSpot", Size = Vector3.new(1.6, 0.3, 1.6), CFrame = at * CFrame.new(0, 0.3, 0), Transparency = 1 })
 			m.Parent = runtime
-			addPrompt(spot, "Sweep", "Dirt", 1.1, function(pl)
+			addPrompt(spot, "Sweep", "Dirt", 1.5, function(pl)
 				puff(spot.Position)
 				local from = pl.Character and pl.Character:GetPivot().Position or spot.Position + Vector3.new(0, 0, 1)
 				for _, p in ipairs(m:GetChildren()) do
@@ -296,7 +382,7 @@ local function spawnDirt()
 				end
 				game:GetService("Debris"):AddItem(m, 0.6)
 				bump("Swept")
-			end, true)
+			end, "sweep", function() return spot.Position end)
 		end
 	end
 	set("SweepGoal", made)
@@ -325,14 +411,16 @@ local function smudgeWindows()
 					CFrame = s.CFrame * CFrame.new(math.random(-18, 18) / 10, 0, side * 0.05) })
 				table.insert(marks, mark)
 			end
-			addPrompt(spot, "Wipe window", "Jalousie", 1.4, function()
+			-- the middle of the glass (the wipe spot stands 1.2 studs into the room)
+			local glass = spot.Position - dir * 1.2 + Vector3.new(0, 0.5, 0)
+			addPrompt(spot, "Wipe window", "Jalousie", 2, function()
 				for _, mk in ipairs(marks) do
 					TweenService:Create(mk, TweenInfo.new(0.6), { Transparency = 1 }):Play()
 					game:GetService("Debris"):AddItem(mk, 0.7)
 				end
 				sparkleAt(spot.Position + Vector3.new(0, 1, 0))
 				bump("Wiped")
-			end)
+			end, "wipe", function() return glass end)
 		end
 	end
 	set("WipeGoal", goal)
@@ -381,11 +469,11 @@ local function messUpChairs()
 			moveChair(c, c.home * off * CFrame.Angles(0, math.rad((math.random() < 0.5 and -1 or 1) * math.random(25, 70)), 0))
 		end
 		local target = c.seat or c.model:FindFirstChildWhichIsA("BasePart")
-		addPrompt(target, "Fix chair", "Arm chair", 0.6, function()
+		addPrompt(target, "Fix chair", "Arm chair", 1, function()
 			moveChair(c, c.home, 0.4)
 			task.delay(0.45, function() if c.seat then c.seat.Disabled = false end end)
 			bump("Fixed")
-		end)
+		end, "chair", function() return target.Position end)
 	end
 	set("FixGoal", #messy)
 end
@@ -396,6 +484,7 @@ local function resetRoom()
 	end
 	prompts = {}
 	choreDone = {}
+	choreWork = {}
 	for _, c in ipairs(chairs) do
 		moveChair(c, c.home)
 		if c.seat then c.seat.Disabled = false end
@@ -562,7 +651,7 @@ local function drawBoard()
 		local a = folder:GetAttribute("Swept") .. "/" .. folder:GetAttribute("SweepGoal")
 		local b = folder:GetAttribute("Wiped") .. "/" .. folder:GetAttribute("WipeGoal")
 		local c = folder:GetAttribute("Fixed") .. "/" .. folder:GetAttribute("FixGoal")
-		boardList.Text = "🧹 Floor swept: " .. a .. "\n🪟 Windows wiped: " .. b .. "\n🪑 Chairs fixed: " .. c
+		boardList.Text = "🧹 Floor swept: " .. a .. "\n✨ Windows wiped: " .. b .. "\n🪑 Chairs fixed: " .. c
 		startPrompt.ActionText, startPrompt.Enabled = "Get a walis", true
 	elseif phase == "Check" then
 		boardStatus.Text = "Shh! Ma'am is checking..."
@@ -604,7 +693,7 @@ local VERDICTS = {
 local function check(early)
 	set("Phase", "Check")
 	for _, pr in ipairs(prompts) do pr.Enabled = false end
-	for pl in pairs(swinging) do swing(pl, false) end
+	for pl in pairs(swinging) do stopWork(pl) end
 	local done, total = chores()
 	local part = total > 0 and done / total or 0
 	local v = VERDICTS[3]
@@ -689,6 +778,25 @@ dev.OnInvoke = function(action, pl, n)
 			if choreDone[pr] and choreDone[pr](pl) then count += 1 end
 		end
 		return count
+	elseif action == "Work" and pl then
+		-- stand by the first unfinished chore of that kind and do its move (n = "sweep"/"wipe"/"chair")
+		for _, pr in ipairs(prompts) do
+			if pr:GetAttribute("Kind") == n and not pr:GetAttribute("Done") and pr.Parent then
+				local at = pr.Parent.Position
+				local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					local away = (n == "wipe") and Vector3.new(0, 0, (at.Z > -196) and -2.2 or 2.2) or Vector3.new(0, 0, 2.6)
+					pl.Character:PivotTo(CFrame.new(Vector3.new(at.X, 4.9, at.Z) + away))
+				end
+				task.wait(0.2)
+				choreWork[pr](pl)
+				return true
+			end
+		end
+		return false
+	elseif action == "StopWork" and pl then
+		stopWork(pl)
+		return true
 	elseif action == "TimeUp" then
 		set("EndsAt", 0)
 		return true
