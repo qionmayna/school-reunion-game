@@ -98,41 +98,134 @@ barIcon.Text = "🏃"
 barIcon.TextScaled = true
 barIcon.Parent = barBack
 
--- phone buttons (only on touch screens), next to the jump button
-local function phoneButton(name, text, y)
+-- phone buttons (only on touch screens): small round icon buttons that hug
+-- the Roblox jump button, like the usual Roblox mobile action buttons.
+-- The icons are little figures drawn with lines (a runner and a slider).
+local RUN_POSE = {
+	head = { 0.60, 0.17, 0.095 },
+	lines = {
+		{ 0.56, 0.29, 0.46, 0.57 },                                   -- body
+		{ 0.54, 0.34, 0.38, 0.43 }, { 0.38, 0.43, 0.29, 0.33 },       -- back arm
+		{ 0.54, 0.34, 0.66, 0.48 }, { 0.66, 0.48, 0.79, 0.41 },       -- front arm
+		{ 0.46, 0.57, 0.63, 0.69 }, { 0.63, 0.69, 0.59, 0.88 },       -- front leg
+		{ 0.46, 0.57, 0.35, 0.74 }, { 0.35, 0.74, 0.18, 0.77 },       -- back leg
+	},
+}
+local SLIDE_POSE = {
+	head = { 0.22, 0.36, 0.09 },
+	lines = {
+		{ 0.29, 0.45, 0.47, 0.64 },                                   -- body leaning back
+		{ 0.31, 0.49, 0.18, 0.70 },                                   -- hand on the floor
+		{ 0.31, 0.49, 0.43, 0.36 }, { 0.43, 0.36, 0.36, 0.24 },       -- arm up for balance
+		{ 0.47, 0.64, 0.66, 0.62 }, { 0.66, 0.62, 0.86, 0.68 },       -- front leg, feet first
+		{ 0.47, 0.64, 0.60, 0.74 }, { 0.60, 0.74, 0.80, 0.77 },       -- back leg
+		{ 0.10, 0.84, 0.90, 0.84, 0.045 },                            -- the floor
+		{ 0.06, 0.60, 0.14, 0.60, 0.04 }, { 0.04, 0.70, 0.12, 0.70, 0.04 }, -- speed lines
+	},
+}
+
+local function drawFigure(parent, pose)
+	local box = Instance.new("Frame")
+	box.Name = "Icon"
+	box.BackgroundTransparency = 1
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromScale(0.66, 0.66)
+	box.Parent = parent
+	local WHITE = Color3.new(1, 1, 1)
+	for _, l in ipairs(pose.lines) do
+		local x1, y1, x2, y2, t = l[1], l[2], l[3], l[4], l[5] or 0.085
+		local dx, dy = x2 - x1, y2 - y1
+		local seg = Instance.new("Frame")
+		seg.BorderSizePixel = 0
+		seg.BackgroundColor3 = WHITE
+		seg.AnchorPoint = Vector2.new(0.5, 0.5)
+		seg.Position = UDim2.fromScale((x1 + x2) / 2, (y1 + y2) / 2)
+		seg.Size = UDim2.fromScale(math.sqrt(dx * dx + dy * dy) + t, t)
+		seg.Rotation = math.deg(math.atan2(dy, dx))
+		seg.Parent = box
+		Instance.new("UICorner", seg).CornerRadius = UDim.new(1, 0)
+	end
+	local h = pose.head
+	local head = Instance.new("Frame")
+	head.BorderSizePixel = 0
+	head.BackgroundColor3 = WHITE
+	head.AnchorPoint = Vector2.new(0.5, 0.5)
+	head.Position = UDim2.fromScale(h[1], h[2])
+	head.Size = UDim2.fromScale(h[3] * 2, h[3] * 2)
+	head.Parent = box
+	Instance.new("UICorner", head).CornerRadius = UDim.new(1, 0)
+	return box
+end
+
+local function phoneButton(name, pose)
 	local b = Instance.new("TextButton")
 	b.Name = name
-	b.AnchorPoint = Vector2.new(1, 1)
-	b.Position = UDim2.new(1, -172, 1, y)
-	b.Size = UDim2.fromOffset(74, 74)
+	b.AnchorPoint = Vector2.new(0.5, 0.5)
+	b.Position = UDim2.new(1, -150, 1, -60)
+	b.Size = UDim2.fromOffset(52, 52)
 	b.BackgroundColor3 = Color3.fromRGB(40, 30, 45)
-	b.BackgroundTransparency = 0.35
-	b.Font = Enum.Font.GothamBlack
-	b.TextScaled = true
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Text = text
+	b.BackgroundTransparency = 0.4
+	b.Text = ""
+	b.AutoButtonColor = true
 	b.Visible = false
 	b.Parent = gui
 	Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
 	local s = Instance.new("UIStroke", b)
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Color = Color3.fromRGB(255, 255, 255)
-	s.Transparency = 0.3
-	s.Thickness = 2
-	local pad = Instance.new("UIPadding", b)
-	pad.PaddingTop = UDim.new(0, 18); pad.PaddingBottom = UDim.new(0, 18)
-	pad.PaddingLeft = UDim.new(0, 8); pad.PaddingRight = UDim.new(0, 8)
+	s.Transparency = 0.45
+	s.Thickness = 1.5
+	drawFigure(b, pose)
 	return b
 end
-local runButton = phoneButton("RunButton", "RUN", -36)
-local slideButton = phoneButton("SlideButton", "SLIDE", -120)
+local runButton = phoneButton("RunButton", RUN_POSE)
+local slideButton = phoneButton("SlideButton", SLIDE_POSE)
+
+-- keep both buttons snug around the jump button (it moves with screen size)
+local RUN_DIR = Vector2.new(-1, 0.12).Unit      -- just left of jump
+local SLIDE_DIR = Vector2.new(-0.5, -0.87).Unit  -- above-left of jump
+local function placePhoneButtons()
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	local jump = frame and frame:FindFirstChild("JumpButton")
+	if jump and jump.AbsoluteSize.X > 0 then
+		local jr = jump.AbsoluteSize.X / 2
+		local size = math.floor(math.clamp(jr * 1.25, 40, 64))
+		local center = jump.AbsolutePosition + jump.AbsoluteSize / 2
+		local dist = jr + size / 2 + 6
+		-- the jump button's screen and ours may differ by the top bar inset
+		local shift = (touchGui.IgnoreGuiInset and 0 or 1) - (gui.IgnoreGuiInset and 0 or 1)
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		local offset = Vector2.new(0, inset.Y * shift)
+		for b, dir in pairs({ [runButton] = RUN_DIR, [slideButton] = SLIDE_DIR }) do
+			local p = center + dir * dist + offset
+			b.Size = UDim2.fromOffset(size, size)
+			b.Position = UDim2.fromOffset(p.X, p.Y)
+		end
+	else
+		runButton.Size = UDim2.fromOffset(52, 52)
+		slideButton.Size = UDim2.fromOffset(52, 52)
+		runButton.Position = UDim2.new(1, -150, 1, -50)
+		slideButton.Position = UDim2.new(1, -120, 1, -120)
+	end
+end
 
 local function refreshPhoneButtons()
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	runButton.Visible = touch
 	slideButton.Visible = touch
+	if touch then placePhoneButtons() end
 end
 refreshPhoneButtons()
 UserInputService.LastInputTypeChanged:Connect(refreshPhoneButtons)
+task.spawn(function()
+	-- the jump button can appear late or move when the screen turns
+	while true do
+		task.wait(1)
+		if runButton.Visible then placePhoneButtons() end
+	end
+end)
 
 ------------------------------------------------------------------ the slide
 local slideTrack, slideTrackHum = nil, nil

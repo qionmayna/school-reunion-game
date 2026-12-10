@@ -774,7 +774,9 @@ while true do
 	local hum = getHum()
 	local here = inArea()
 	openBtn.Visible = here
-	pill.Visible = current ~= nil
+	-- on phones the dance name and speed show only inside the dance menu,
+	-- so the screen stays clear while you dance
+	pill.Visible = current ~= nil and not isTouch
 	if not here and panel.Visible then setOpen(false) end
 	if current and hum and (not here or hum.MoveDirection.Magnitude > 0.1) then
 		stopDance()

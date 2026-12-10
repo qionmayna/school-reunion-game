@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Canteen")
@@ -291,6 +292,24 @@ eat.Text = "🍴  EAT"
 eat.Visible = false
 eat.Parent = gui
 corner(eat, 27)
+-- on phones: a smaller pill near the top of the screen, so you can watch
+-- your character eat (the big button used to cover the middle)
+local function placeEat()
+	local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	if phone then
+		eat.AnchorPoint = Vector2.new(0.5, 0)
+		eat.Position = UDim2.new(0.5, 0, 0, 12)
+		eat.Size = UDim2.fromOffset(150, 38)
+		eat.TextSize = 16
+	else
+		eat.AnchorPoint = Vector2.new(0.5, 1)
+		eat.Position = UDim2.new(0.5, 0, 1, -150)
+		eat.Size = UDim2.fromOffset(170, 46)
+		eat.TextSize = 19
+	end
+end
+placeEat()
+UserInputService.LastInputTypeChanged:Connect(placeEat)
 do
 	local s = Instance.new("UIStroke"); s.Color = Color3.new(1, 1, 1); s.Thickness = 2
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; s.Parent = eat
