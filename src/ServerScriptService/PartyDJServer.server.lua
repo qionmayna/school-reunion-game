@@ -30,7 +30,7 @@ local MAX_DISTANCE = 16      -- how close you must be to the DJ table
 --   1. owning the "DJ Pass" Game Pass, or
 --   2. earning TITLES_NEEDED Legend Titles (the starting "Batchmate" title doesn't count).
 -- Make the Game Pass on the Creator Dashboard, then put its number here (0 = no pass yet).
-local DJ_PASS_ID = 0
+local DJ_PASS_ID = 2117676874   -- "DJ Pass", 100 Robux
 local TITLES_NEEDED = 5
 
 -- music IDs typed by DJ Pass owners
