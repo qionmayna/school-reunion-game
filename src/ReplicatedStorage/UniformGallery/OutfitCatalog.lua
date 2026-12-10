@@ -93,19 +93,30 @@ Catalog.Outfits = {
 -- Modern R15 bodies with moving (dynamic) heads, from Roblox's FREE avatar
 -- bundles in the Marketplace (made by Roblox, free for everyone). Each lists the
 -- body parts, the head, the face mood, and eyebrows/eyelashes (0 = built into the head).
--- (These bodies show classic Shirt/Pants. The newer "Base Body" bundles use PBR skin
--- that hides classic clothing, so they can't wear the uniforms.)
+-- All of them use Roblox's plain "Classic v2" bodies, the normal Roblox avatar bodies
+-- with no clothes painted on, so the uniform Shirt/Pants always show. (Bodies with
+-- their own painted clothes or PBR skin, like Rthro or "Base Body", hide the uniform.)
+-- Each figure still gets its own modern face (dynamic head) for variety.
+local CLASSIC_MALE   = { Torso = 4637244207, LeftArm = 4637116155, RightArm = 4637242874, LeftLeg = 4637242166, RightLeg = 4637243648 }
+local NEO_MALE       = { Torso = 4637290950, LeftArm = 4637157175, RightArm = 4637286849, LeftLeg = 4637285693, RightLeg = 4637289137 }
+local CLASSIC_FEMALE = { Torso = 4637265517, LeftArm = 4637262680, RightArm = 4637263998, LeftLeg = 4637263492, RightLeg = 4637264878 }
+local NEO_FEMALE     = { Torso = 4637151279, LeftArm = 4637119437, RightArm = 4637120775, LeftLeg = 4637120072, RightLeg = 4637122096 }
+local function body(limbs, head, mood, brow, lash, proportion)
+	local b = { Head = head, Mood = mood, Eyebrow = brow, Eyelash = lash, Proportion = proportion, BodyType = 0 }
+	for k, v in pairs(limbs) do b[k] = v end
+	return b
+end
 Catalog.Bodies = {
-	-- boys
-	Kenneth = { Head = 15093144795, Torso = 4637290950, LeftArm = 4637157175, RightArm = 4637286849, LeftLeg = 4637285693, RightLeg = 4637289137, Mood = 15093151872, Eyebrow = 0, Eyelash = 0, Proportion = 0, BodyType = 0 },
-	Oliver  = { Head = 12778883791, Torso = 3963871432, LeftArm = 3963861732, RightArm = 3963867514, LeftLeg = 3963864909, RightLeg = 3963869770, Mood = 79356521114937, Eyebrow = 12778888565, Eyelash = 0, Proportion = 0, BodyType = 1 },
-	Denny   = { Head = 128985581083096, Torso = 6445268819, LeftArm = 6445260402, RightArm = 6445263379, LeftLeg = 6445262286, RightLeg = 6445265102, Mood = 110708190434263, Eyebrow = 0, Eyelash = 0, Proportion = 0, BodyType = 1 },
-	Dennis  = { Head = 11822635053, Torso = 4637244207, LeftArm = 4637116155, RightArm = 4637242874, LeftLeg = 4637242166, RightLeg = 4637243648, Mood = 11822637523, Eyebrow = 0, Eyelash = 0, Proportion = 1, BodyType = 0 },
+	-- boys (the name is the face: each head comes from that free Roblox bundle)
+	Kenneth = body(NEO_MALE,       15093144795, 15093151872, 0, 0, 0),
+	Oliver  = body(NEO_MALE,       12778883791, 79356521114937, 12778888565, 0, 0),
+	Denny   = body(CLASSIC_MALE,   128985581083096, 110708190434263, 0, 0, 1),
+	Dennis  = body(CLASSIC_MALE,   11822635053, 11822637523, 0, 0, 1),
 	-- girls
-	Lindsey = { Head = 12945228337, Torso = 4637265517, LeftArm = 4637262680, RightArm = 4637263998, LeftLeg = 4637263492, RightLeg = 4637264878, Mood = 12954144780, Eyebrow = 0, Eyelash = 0, Proportion = 1, BodyType = 0 },
-	Summer  = { Head = 12853000475, Torso = 3963485362, LeftArm = 3963476651, RightArm = 3963481369, LeftLeg = 3963479563, RightLeg = 3963483107, Mood = 11573370910, Eyebrow = 12853002044, Eyelash = 12853004141, Proportion = 1, BodyType = 1 },
-	Cindy   = { Head = 13253943097, Torso = 4637151279, LeftArm = 4637119437, RightArm = 4637120775, LeftLeg = 4637120072, RightLeg = 4637122096, Mood = 13253945492, Eyebrow = 0, Eyelash = 0, Proportion = 1, BodyType = 0 },
-	Linlin  = { Head = 85216210917123, Torso = 6494056892, LeftArm = 6494051962, RightArm = 6494055013, LeftLeg = 6494053789, RightLeg = 6494055897, Mood = 80204915687167, Eyebrow = 0, Eyelash = 0, Proportion = 0, BodyType = 1 },
+	Lindsey = body(CLASSIC_FEMALE, 12945228337, 12954144780, 0, 0, 1),
+	Summer  = body(CLASSIC_FEMALE, 12853000475, 11573370910, 12853002044, 12853004141, 1),
+	Cindy   = body(NEO_FEMALE,     13253943097, 13253945492, 0, 0, 1),
+	Linlin  = body(NEO_FEMALE,     85216210917123, 80204915687167, 0, 0, 1),
 }
 
 -- "WEAR COMPLETE LOOK": the display character's whole appearance, not just its clothes:

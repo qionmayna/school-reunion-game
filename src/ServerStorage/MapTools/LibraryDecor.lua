@@ -345,7 +345,8 @@ end
 local function coffeeTable(lib, decor)
 	local t = lib.CozyCorner:FindFirstChild("CoffeeTable")
 	if not t then return end
-	local y = t.Position.Y + t.Size.Y / 2
+	-- the table top is a flat cylinder lying on its side: its thin size is its height
+	local y = t.Position.Y + math.min(t.Size.X, t.Size.Y, t.Size.Z) / 2
 	local colors = { Color3.fromRGB(60, 120, 170), Color3.fromRGB(200, 90, 60), Color3.fromRGB(230, 200, 90) }
 	for i, c in ipairs(colors) do
 		small(decor, "TableBook", Vector3.new(1.0, 0.18, 1.4), CFrame.new(t.Position.X - 0.6, y + 0.09 + (i - 1) * 0.18, t.Position.Z + 0.4) * CFrame.Angles(0, math.rad(i * 14), 0), c)
