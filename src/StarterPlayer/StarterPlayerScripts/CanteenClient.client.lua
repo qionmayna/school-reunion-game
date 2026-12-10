@@ -1,6 +1,7 @@
 --[[
   CanteenClient  (LocalScript in StarterPlayerScripts)
   The canteen food menu. It opens when you press E ("Order Food") at
+  (also the drinks menu: E "Get a Drink" at the Ice Cold Drinks fridge)
   Ate Nena or Manang Lorna. Each food has a real photo, a price and a short
   description. Pick one and it goes into your hand.
   While you hold canteen food, a big EAT button shows. Press it (or click)
@@ -87,6 +88,7 @@ header.Parent = panel
 corner(header, 18)
 do -- square off the bottom corners of the header
 	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
 	fill.BackgroundColor3 = MAROON
 	fill.BorderSizePixel = 0
 	fill.Position = UDim2.new(0, 0, 1, -18)
@@ -146,10 +148,21 @@ local currentLady = nil
 local function hide() panel.Visible = false end
 close.Activated:Connect(hide)
 
-local ok, menu = pcall(function() return HttpService:JSONDecode(menuValue.Value) end)
-if not ok or type(menu) ~= "table" then menu = {} end
+local function decode(value)
+	local ok, list = pcall(function() return HttpService:JSONDecode(value.Value) end)
+	return (ok and type(list) == "table") and list or {}
+end
+local menu = decode(menuValue)
+local drinkValue = remotes:WaitForChild("DrinkMenu", 10)
+local drinkMenu = drinkValue and decode(drinkValue) or {}
+local showing = nil       -- "Food" or "Drinks"
+local menuCenter = COUNTER
 
-for index, food in ipairs(menu) do
+local function buildCards(list, isDrink)
+for _, old in ipairs(grid:GetChildren()) do
+	if old:IsA("GuiButton") then old:Destroy() end
+end
+for index, food in ipairs(list) do
 	local card = Instance.new("TextButton")
 	card.Name = food.Id
 	card.LayoutOrder = index
@@ -169,6 +182,10 @@ for index, food in ipairs(menu) do
 	photo.Name = "Photo"
 	photo.Size = UDim2.new(1, 0, 0, 108)
 	photo.BackgroundColor3 = Color3.fromRGB(245, 235, 220)
+	if isDrink and type(food.Color) == "table" then
+		-- drinks have no photo: a big emoji on the drink's own color
+		photo.BackgroundColor3 = Color3.fromRGB(food.Color[1], food.Color[2], food.Color[3]):Lerp(Color3.new(1, 1, 1), 0.55)
+	end
 	photo.ScaleType = Enum.ScaleType.Crop
 	photo.Image = food.Img and ("rbxthumb://type=Asset&id=" .. tostring(food.Img) .. "&w=420&h=420") or ""
 	photo.Parent = card
@@ -204,7 +221,7 @@ for index, food in ipairs(menu) do
 	text(card, {
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.new(1, -20, 0, 16),
 		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = MAROON, TextXAlignment = Enum.TextXAlignment.Right,
-		Text = "ORDER  ›",
+		Text = isDrink and "GRAB  ›" or "ORDER  ›",
 	})
 
 	card.MouseEnter:Connect(function() stroke.Color = GOLD; stroke.Thickness = 3 end)
@@ -214,10 +231,40 @@ for index, food in ipairs(menu) do
 		hide()
 	end)
 end
+-- the panel is as tall as the rows of cards it shows
+local rows = math.max(1, math.ceil(#list / 3))
+PANEL_H = 86 + CARD_H * rows + GAP * (rows - 1) + 46
+panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
+grid.Size = UDim2.new(1, -32, 0, CARD_H * rows + GAP * (rows - 1))
+end
 
-openMenu.OnClientEvent:Connect(function(ladyName)
-	currentLady = ladyName
-	sub.Text = "Served by " .. tostring(ladyName or "Ate Nena") .. "  •  Fresh today"
+local FRIDGE = Vector3.new(-65.8, 3, -27.5)
+local ICE_BLUE = Color3.fromRGB(30, 110, 170)
+
+openMenu.OnClientEvent:Connect(function(ladyName, kind)
+	local wantDrinks = kind == "Drinks"
+	local want = wantDrinks and "Drinks" or "Food"
+	if showing ~= want then
+		buildCards(wantDrinks and drinkMenu or menu, wantDrinks)
+		showing = want
+	end
+	if wantDrinks then
+		currentLady = nil
+		menuCenter = FRIDGE
+		title.Text = "❄ ICE COLD DRINKS ❄"
+		sub.Text = "Self-service fridge  •  Super cold"
+		footer.Text = "🎉 Reunion treat: drinks are LIBRE too!  Tap one to grab it."
+		header.BackgroundColor3 = ICE_BLUE
+		header.Fill.BackgroundColor3 = ICE_BLUE
+	else
+		currentLady = ladyName
+		menuCenter = COUNTER
+		title.Text = "HALLWAY LEGENDS CANTEEN"
+		sub.Text = "Served by " .. tostring(ladyName or "Ate Nena") .. "  •  Fresh today"
+		footer.Text = "🎉 Reunion treat: everything is LIBRE today!  Tap a food to order."
+		header.BackgroundColor3 = MAROON
+		header.Fill.BackgroundColor3 = MAROON
+	end
 	fit()
 	panel.Visible = true
 end)
@@ -227,7 +274,7 @@ RunService.Heartbeat:Connect(function()
 	if not panel.Visible then return end
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not hrp or (hrp.Position - COUNTER).Magnitude > CLOSE_DISTANCE then hide() end
+	if not hrp or (hrp.Position - menuCenter).Magnitude > CLOSE_DISTANCE then hide() end
 end)
 
 -- EAT button (shows while you hold canteen food) ----------------------------
@@ -265,12 +312,13 @@ RunService.Heartbeat:Connect(function()
 	local tool = heldFood()
 	eat.Visible = tool ~= nil
 	if tool then
+		local drink = tool:GetAttribute("IsDrink")
 		if tool:GetAttribute("Eating") then
-			eat.Text = "😋  Eating... " .. tostring(3 - (tool:GetAttribute("Bites") or 3)) .. "/3"
+			eat.Text = (drink and "🥤  Sipping... " or "😋  Eating... ") .. tostring(3 - (tool:GetAttribute("Bites") or 3)) .. "/3"
 			eat.BackgroundColor3 = Color3.fromRGB(230, 140, 40)
 		else
-			eat.Text = "🍴  EAT " .. string.upper(tool.Name)
-			eat.BackgroundColor3 = Color3.fromRGB(40, 170, 90)
+			eat.Text = (drink and "🥤  DRINK " or "🍴  EAT ") .. string.upper(tool.Name)
+			eat.BackgroundColor3 = drink and ICE_BLUE or Color3.fromRGB(40, 170, 90)
 		end
 	end
 end)

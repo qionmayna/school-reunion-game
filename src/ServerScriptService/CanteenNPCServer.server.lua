@@ -40,6 +40,19 @@ local FOODS = {
 	{ Id = "Fishball",  Name = "Fishball",   Emoji = "🍡", Img = 104772278123338, Price = 10, Desc = "Street-style, with sweet sauce" },
 	{ Id = "Palamig",   Name = "Palamig",    Emoji = "🥤", Img = 135137494207449, Price = 15, Desc = "Ice-cold sago't gulaman" },
 }
+-- the "Ice Cold Drinks" fridge: walk up, press E ("Get a Drink") and pick one.
+-- Kind = "Can" or "Bottle" (how it looks in your hand), Color = the can/bottle color.
+local DRINKS = {
+	{ Id = "Cola",       Name = "Cola",            Emoji = "🥤", Price = 20, Desc = "Fizzy and ice cold",            Kind = "Can",    Color = Color3.fromRGB(200, 30, 40) },
+	{ Id = "OrangeSoda", Name = "Orange Soda",     Emoji = "🍊", Price = 20, Desc = "Sweet orange fizz",             Kind = "Can",    Color = Color3.fromRGB(245, 140, 30) },
+	{ Id = "IcedTea",    Name = "Iced Tea",        Emoji = "🧋", Price = 25, Desc = "Lemon iced tea, bottled",       Kind = "Bottle", Color = Color3.fromRGB(170, 95, 35), Liquid = Color3.fromRGB(170, 95, 35) },
+	{ Id = "Calamansi",  Name = "Calamansi Juice", Emoji = "🍋", Price = 25, Desc = "Sour-sweet Pinoy citrus",       Kind = "Bottle", Color = Color3.fromRGB(150, 200, 60), Liquid = Color3.fromRGB(220, 220, 90) },
+	{ Id = "BukoJuice",  Name = "Buko Juice",      Emoji = "🥥", Price = 30, Desc = "Fresh young coconut water",     Kind = "Bottle", Color = Color3.fromRGB(110, 170, 90), Liquid = Color3.fromRGB(240, 240, 225) },
+	{ Id = "Water",      Name = "Mineral Water",   Emoji = "💧", Price = 10, Desc = "Cold and clean, stay hydrated", Kind = "Bottle", Color = Color3.fromRGB(60, 140, 220), Liquid = Color3.fromRGB(200, 230, 255) },
+}
+for _, d in ipairs(DRINKS) do d.Fridge = true end
+local FRIDGE_FRONT = Vector3.new(-65.8, 3, -27.5)   -- just in front of the fridge glass
+
 local BITES = 3
 local ORDER_COOLDOWN = 3
 
@@ -57,6 +70,13 @@ do
 		table.insert(list, { Id = f.Id, Name = f.Name, Emoji = f.Emoji, Img = f.Img, Price = f.Price, Desc = f.Desc })
 	end
 	menuValue.Value = game:GetService("HttpService"):JSONEncode(list)
+	local drinks = {}
+	for _, d in ipairs(DRINKS) do
+		table.insert(drinks, { Id = d.Id, Name = d.Name, Emoji = d.Emoji, Price = d.Price, Desc = d.Desc, Kind = d.Kind,
+			Color = { math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255) } })
+	end
+	local drinkValue = Instance.new("StringValue"); drinkValue.Name = "DrinkMenu"; drinkValue.Parent = remotes
+	drinkValue.Value = game:GetService("HttpService"):JSONEncode(drinks)
 end
 remotes.Parent = ReplicatedStorage
 
@@ -421,7 +441,14 @@ end
 -- Food orders ------------------------------------------------------------
 local function getFood(id)
 	for _, f in ipairs(FOODS) do if f.Id == id then return f end end
+	for _, d in ipairs(DRINKS) do if d.Id == id then return d end end
 	return nil
+end
+
+local function nearFridge(player)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	return hrp ~= nil and (hrp.Position - FRIDGE_FRONT).Magnitude <= 14
 end
 
 local function nearCounter(player)
@@ -604,6 +631,31 @@ FOOD_BUILDERS.Palamig = function(add, r)
 	add({ name = "Straw", shape = "Cylinder", size = Vector3.new(1.1, 0.07, 0.07), cf = CFrame.new(0.06, 1.0, 0) * UP * CFrame.Angles(0.15, 0, 0), color = Color3.fromRGB(230, 60, 70) })
 end
 
+-- fridge drinks: a can or a bottle in its own color
+local function canBuilder(d)
+	return function(add, r)
+		local SILVER = Color3.fromRGB(200, 205, 212)
+		add({ name = "Can", shape = "Cylinder", size = Vector3.new(0.78, 0.44, 0.44), cf = CFrame.new(0, 0.39, 0) * UP, color = d.Color, mat = Enum.Material.Metal, refl = 0.15 })
+		add({ name = "Stripe", shape = "Cylinder", size = Vector3.new(0.14, 0.445, 0.445), cf = CFrame.new(0, 0.44, 0) * UP, color = Color3.fromRGB(250, 250, 250) })
+		add({ name = "TopRim", shape = "Cylinder", size = Vector3.new(0.05, 0.4, 0.4), cf = CFrame.new(0, 0.8, 0) * UP, color = SILVER, mat = Enum.Material.Metal })
+		add({ name = "BottomRim", shape = "Cylinder", size = Vector3.new(0.05, 0.4, 0.4), cf = CFrame.new(0, 0.0, 0) * UP, color = SILVER, mat = Enum.Material.Metal })
+		add({ name = "PullTab", size = Vector3.new(0.12, 0.02, 0.06), cf = CFrame.new(0.06, 0.835, 0), color = SILVER, mat = Enum.Material.Metal })
+	end
+end
+local function bottleBuilder(d)
+	return function(add, r)
+		add({ name = "Bottle", shape = "Cylinder", size = Vector3.new(0.9, 0.42, 0.42), cf = CFrame.new(0, 0.45, 0) * UP, color = Color3.fromRGB(235, 245, 250), t = 0.6, refl = 0.1 })
+		add({ name = "Liquid", shape = "Cylinder", size = Vector3.new(0.78, 0.38, 0.38), cf = CFrame.new(0, 0.4, 0) * UP, color = d.Liquid or d.Color, t = 0.15, drink = true })
+		add({ name = "Label", shape = "Cylinder", size = Vector3.new(0.32, 0.43, 0.43), cf = CFrame.new(0, 0.42, 0) * UP, color = d.Color })
+		add({ name = "Shoulder", shape = "Ball", size = Vector3.new(0.42, 0.26, 0.42), cf = CFrame.new(0, 0.9, 0), color = Color3.fromRGB(235, 245, 250), t = 0.6 })
+		add({ name = "Neck", shape = "Cylinder", size = Vector3.new(0.22, 0.18, 0.18), cf = CFrame.new(0, 1.07, 0) * UP, color = Color3.fromRGB(235, 245, 250), t = 0.5 })
+		add({ name = "Cap", shape = "Cylinder", size = Vector3.new(0.1, 0.2, 0.2), cf = CFrame.new(0, 1.2, 0) * UP, color = d.Color })
+	end
+end
+for _, d in ipairs(DRINKS) do
+	FOOD_BUILDERS[d.Id] = d.Kind == "Can" and canBuilder(d) or bottleBuilder(d)
+end
+
 local STICK_FOODS = { BananaCue = true, Fishball = true }
 
 local function makeFoodTool(player, food)
@@ -614,6 +666,10 @@ local function makeFoodTool(player, food)
 	tool.RequiresHandle = true
 	tool:SetAttribute("CanteenFood", food.Id)
 	tool:SetAttribute("Bites", BITES)
+	if food.Fridge then
+		tool:SetAttribute("IsDrink", true)
+		tool.ToolTip = "Press DRINK (or click) to drink!"
+	end
 	-- dishes sit on top of the hand; sticks are held at the bottom
 	tool.GripPos = STICK_FOODS[food.Id] and Vector3.new(0, 0, 0) or Vector3.new(0, -0.12, 0)
 
@@ -755,7 +811,7 @@ local function crumbs(char, food)
 		e.Size = NumberSequence.new(0.08)
 		e.Parent = a
 	end
-	e.Color = ColorSequence.new(food.Id == "Palamig" and Color3.fromRGB(165, 105, 45) or Color3.fromRGB(225, 170, 90))
+	e.Color = ColorSequence.new((food.Fridge and (food.Liquid or food.Color)) or (food.Id == "Palamig" and Color3.fromRGB(165, 105, 45)) or Color3.fromRGB(225, 170, 90))
 	e:Emit(6)
 end
 
@@ -803,6 +859,11 @@ function startEating(player, tool)
 	local seated = hum.SeatPart and hum.SeatPart:IsDescendantOf(tables)
 	give(player, "Foods", food.Id)
 	if seated then give(player, "TableMeals", 1) end
+	if food.Fridge then
+		toast:FireClient(player, "Ahh, refreshing! You finished your " .. food.Name .. ". 😎")
+		tool:Destroy()
+		return
+	end
 	toast:FireClient(player, seated and ("Busog! You finished your " .. food.Name .. " at the table. 😋")
 		or ("Busog! You finished your " .. food.Name .. ". Sit at a table next time for Kain Tayo!"))
 	tool:Destroy()
@@ -820,7 +881,10 @@ orderEvent.OnServerEvent:Connect(function(player, foodId, ladyName)
 	if typeof(foodId) ~= "string" then return end
 	local food = getFood(foodId)
 	if not food then return end
-	if not nearCounter(player) then
+	if food.Fridge and not nearFridge(player) then
+		toast:FireClient(player, "Go to the Ice Cold Drinks fridge to get a drink!")
+		return
+	elseif not food.Fridge and not nearCounter(player) then
 		toast:FireClient(player, "Go to the canteen counter to order!")
 		return
 	end
@@ -847,6 +911,10 @@ orderEvent.OnServerEvent:Connect(function(player, foodId, ladyName)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum then hum:EquipTool(tool) end
 
+	if food.Fridge then
+		toast:FireClient(player, food.Emoji .. " " .. food.Name .. " is in your hand. Press DRINK (or click) to drink it!")
+		return
+	end
 	give(player, "FoodOrders", 1)
 	local bubble = (typeof(ladyName) == "string" and ladyBubbles[ladyName]) or ladyBubbles[LADIES[1].Name]
 	say(bubble, "Here's your " .. food.Name .. "! Enjoy, " .. player.DisplayName .. "!", 4)
@@ -854,6 +922,30 @@ orderEvent.OnServerEvent:Connect(function(player, foodId, ladyName)
 end)
 
 Players.PlayerRemoving:Connect(function(player) lastOrder[player] = nil end)
+
+-- "Get a Drink" at the Ice Cold Drinks fridge (opens the drinks menu) -------
+do
+	local spot = Instance.new("Part")
+	spot.Name = "FridgePromptSpot"
+	spot.Anchored = true
+	spot.CanCollide = false
+	spot.CanQuery = false
+	spot.CanTouch = false
+	spot.Transparency = 1
+	spot.Size = Vector3.new(0.2, 0.2, 0.2)
+	spot.Position = FRIDGE_FRONT
+	spot.Parent = npcFolder
+	local p = Instance.new("ProximityPrompt")
+	p.Name = "DrinkPrompt"
+	p.ActionText = "Get a Drink"
+	p.ObjectText = "Ice Cold Drinks"
+	p.MaxActivationDistance = 9
+	p.RequiresLineOfSight = false
+	p.Parent = spot
+	p.Triggered:Connect(function(player)
+		openMenu:FireClient(player, "Ice Cold Drinks", "Drinks")
+	end)
+end
 
 -- Quest board (on the wall behind the counter) ----------------------------
 do
