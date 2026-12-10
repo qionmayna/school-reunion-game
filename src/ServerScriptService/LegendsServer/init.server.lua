@@ -50,6 +50,7 @@ local Request = folder:WaitForChild("LegendsRequest")
 local Event = folder:WaitForChild("LegendsEvent")
 local Catalog = require(ReplicatedStorage:WaitForChild("UniformGallery"):WaitForChild("OutfitCatalog"))
 local PhotoStudio = require(script:WaitForChild("PhotoStudio"))
+local Passes = require(ReplicatedStorage:WaitForChild("Passes"):WaitForChild("PassConfig"))
 
 local lockersFolder = workspace:WaitForChild("School"):WaitForChild("Hallway"):WaitForChild("Lockers")
 local booth = workspace.School:WaitForChild("Lobby"):WaitForChild("Photobooth")
@@ -88,7 +89,7 @@ end
 local function newProfile()
 	return { v = 1, locker = 0, album = {}, pins = emptyPins(), title = Config.DEFAULT_TITLE,
 		earned = { [Config.DEFAULT_TITLE] = true }, stats = {}, sets = {}, batchYear = Config.DEFAULT_BATCH_YEAR,
-		bp = 0, daily = { d = 0, s = 0 } }
+		bp = 0, daily = { d = 0, s = 0 }, frame = "Classic" }
 end
 
 -- makes sure every field exists (older saves may miss some)
@@ -274,6 +275,8 @@ end
 local function giveBP(player, amount, reason)
 	local p = profiles[player]
 	if not p or not amount or amount <= 0 then return end
+	-- VIP Alumni / 2x Batch Points passes double everything (not dev test points)
+	if reason ~= "Dev" then amount *= Passes.BPMultiplier(player) end
 	local before = Config.LevelFromPoints(p.bp)
 	p.bp += math.floor(amount)
 	local after = showLevel(player)
@@ -402,7 +405,7 @@ local function lockerView(no, viewer)
 	local mine = (who == viewer)
 	return {
 		no = no, ownerId = who.UserId, ownerName = who.DisplayName, title = p.title, mine = mine,
-		slots = slots, album = mine and p.album or nil,
+		slots = slots, album = mine and p.album or nil, frame = p.frame,
 	}
 end
 
@@ -509,10 +512,15 @@ end
 -- Saves the photo in the player's album (it stays until they delete it) and,
 -- if they have a locker with an empty spot, pins it there too.
 -- Returns { saved = bool, pinned = slot or nil, count = photos in album }
+-- Yearbook Pro owners get a bigger album
+local function albumMax(player)
+	return Passes.Has(player, "YearbookPro") and Passes.ALBUM_MAX_PRO or Config.ALBUM_MAX
+end
+
 local function addToAlbum(player, photo)
 	local p = profiles[player]
 	if not p then return { saved = false, count = 0 } end
-	if #p.album >= Config.ALBUM_MAX then
+	if #p.album >= albumMax(player) then
 		return { saved = false, full = true, count = #p.album }
 	end
 	table.insert(p.album, photo)
@@ -600,7 +608,7 @@ local function takePhoto(trigger)
 				if other ~= pl then addToSet(pl, "Friends", tostring(other.UserId)) end
 			end
 			addStat(pl, "Photos", 1)
-			result.max = Config.ALBUM_MAX
+			result.max = albumMax(pl)
 			Event:FireClient(pl, "PhotoTaken", photo, result)
 		end
 	end)
@@ -621,7 +629,7 @@ local function stateFor(player)
 	return {
 		locker = player:GetAttribute("LockerNo") or 0, title = p.title, earned = p.earned, bp = p.bp,
 		streak = p.daily and p.daily.s or 0,
-		progress = progressTable(p), choice = getChoice(player), albumCount = #p.album, albumMax = Config.ALBUM_MAX,
+		progress = progressTable(p), choice = getChoice(player), albumCount = #p.album, albumMax = albumMax(player), frame = p.frame,
 		saving = canSave[player] == true,
 	}
 end
@@ -630,6 +638,20 @@ local handlers = {}
 
 function handlers.GetState(player)
 	return stateFor(player)
+end
+
+-- Yearbook Pro: pick the frame your photos are shown in
+function handlers.SetFrame(player, id)
+	local p = profiles[player]
+	if not p or type(id) ~= "string" then return false, "That didn't work." end
+	local f = Passes.GetFrame(id)
+	if f.Id ~= id then return false, "Unknown frame." end
+	if not f.Free and not Passes.Has(player, "YearbookPro") then
+		return false, "Photo frames come with the Yearbook Pro pass."
+	end
+	p.frame = id
+	saveSoon(player)
+	return true, stateFor(player)
 end
 
 function handlers.MyLocker(player)

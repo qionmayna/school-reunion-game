@@ -15,10 +15,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local player = Players.LocalPlayer
 local folder = ReplicatedStorage:WaitForChild("Legends")
 local Config = require(folder:WaitForChild("LegendsConfig"))
+local passFolder = ReplicatedStorage:WaitForChild("Passes")
+local Passes = require(passFolder:WaitForChild("PassConfig"))
 local Request = folder:WaitForChild("LegendsRequest")
 local Event = folder:WaitForChild("LegendsEvent")
 local PhotoCache = folder:WaitForChild("PhotoCache")
@@ -125,6 +128,17 @@ local function ask(action, ...)
 	return a, b
 end
 
+-- opens Roblox's buy window for a Game Pass (PassConfig key, like "VIP")
+local function promptPass(key)
+	local pass = Passes.Get(key)
+	if not pass then return end
+	if pass.Id == 0 then
+		toast(pass.Icon .. " " .. pass.Name .. " is coming soon!", "info")
+		return
+	end
+	MarketplaceService:PromptGamePassPurchase(player, pass.Id)
+end
+
 ------------------------------------------------------------------------
 -- Photos: a polaroid with a THEN picture and a NOW picture side by side
 ------------------------------------------------------------------------
@@ -172,15 +186,26 @@ local function batchOf(photo)
 end
 
 -- returns a Frame w pixels wide (height is worked out from it)
-local function photoCard(parent, photo, w, z)
+-- frameId = a Yearbook Pro photo frame (PassConfig.FRAMES); nil = Classic
+local function photoCard(parent, photo, w, z, frameId)
 	z = z or 23
+	local frame = Passes.GetFrame(frameId or "Classic")
 	local pad = math.floor(w * 0.035)
 	local vw = math.floor((w - pad * 3) / 2)
 	local vh = math.floor(vw * 1.1)
 	local capH = math.max(18, math.floor(w * 0.085))
 	local h = pad + vh + capH * 2 + pad
-	local card = make("Frame", { Size = UDim2.fromOffset(w, h), BackgroundColor3 = CREAM, ZIndex = z }, parent)
+	local card = make("Frame", { Size = UDim2.fromOffset(w, h), BackgroundColor3 = frame.Bg, ZIndex = z }, parent)
 	corner(card, 4)
+	if frame.Line then
+		stroke(card, frame.Line, math.max(2, math.floor(w / 80)))
+		if frame.Badge ~= "" then
+			text(card, frame.Badge, { Size = UDim2.fromOffset(capH * 1.3, capH * 1.3), AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -4, 1, -4), ZIndex = z + 5 })
+		end
+	end
+	local inkMain = frame.Dark and CREAM or DEEP
+	local inkSub = frame.Dark and Color3.fromRGB(230, 200, 150) or Color3.fromRGB(120, 100, 110)
 	local vps = {}
 	for i, era in ipairs({ "Then", "Now" }) do
 		local vp = make("ViewportFrame", { Size = UDim2.fromOffset(vw, vh), Position = UDim2.fromOffset(pad + (i - 1) * (vw + pad), pad),
@@ -196,7 +221,7 @@ local function photoCard(parent, photo, w, z)
 	local loading = text(card, "Developing photo...", { Size = UDim2.fromOffset(w - pad * 2, capH), Position = UDim2.fromOffset(pad, pad + vh / 2 - capH / 2),
 		TextColor3 = WHITE, ZIndex = z + 4, TextStrokeTransparency = 0.4 })
 	text(card, namesOf(photo), { Size = UDim2.fromOffset(w - pad * 2, capH), Position = UDim2.fromOffset(pad, pad + vh + capH * 0.15),
-		TextColor3 = DEEP, Font = Enum.Font.PermanentMarker, ZIndex = z + 1, TextTruncate = Enum.TextTruncate.AtEnd })
+		TextColor3 = inkMain, Font = Enum.Font.PermanentMarker, ZIndex = z + 1, TextTruncate = Enum.TextTruncate.AtEnd })
 	local batch = batchOf(photo)
 	local yrs = batch and batch:match("%d%d%d%d")
 	if yrs then
@@ -213,7 +238,7 @@ local function photoCard(parent, photo, w, z)
 			Size = UDim2.fromScale(0.9, 0.78), Position = UDim2.fromScale(0.05, 0.11) })
 	end
 	text(card, (batch and (batch .. "  •  ") or "") .. "Then & Now  •  " .. shortDate(photo.t), { Size = UDim2.fromOffset(w - pad * 2, math.floor(capH * 0.75)),
-		Position = UDim2.fromOffset(pad, pad + vh + capH * 1.15), TextColor3 = Color3.fromRGB(120, 100, 110), Font = Enum.Font.Gotham, ZIndex = z + 1 })
+		Position = UDim2.fromOffset(pad, pad + vh + capH * 1.15), TextColor3 = inkSub, Font = Enum.Font.Gotham, ZIndex = z + 1 })
 	task.spawn(function()
 		local f = PhotoCache:FindFirstChild(photo.id)
 		if not f then
@@ -249,7 +274,7 @@ local function showAlbum(slot)
 	for i = #album, 1, -1 do   -- newest first
 		local photo = album[i]
 		local holder = make("TextButton", { Text = "", BackgroundTransparency = 1, LayoutOrder = #album - i, ZIndex = 22 }, scroll)
-		photoCard(holder, photo, 240, 23)
+		photoCard(holder, photo, 240, 23, state and state.frame)
 		holder.Activated:Connect(function()
 			local ok, view = ask("Pin", slot, photo.id)
 			if ok and view then
@@ -262,9 +287,9 @@ local function showAlbum(slot)
 	end
 end
 
-local function bigPhoto(photo, fromAlbum)
+local function bigPhoto(photo, fromAlbum, frameId)
 	local panel = openModal(720, fromAlbum and 580 or 520, "Then & Now")
-	local card = photoCard(panel, photo, 660, 23)
+	local card = photoCard(panel, photo, 660, 23, frameId or (fromAlbum and state and state.frame))
 	card.Position = UDim2.fromOffset(30, 60)
 	if fromAlbum then
 		button(panel, "◀  Back to My Album", { Size = UDim2.fromOffset(260, 40), Position = UDim2.new(0.5, -130, 1, -54), BackgroundColor3 = PURPLE, ZIndex = 22 },
@@ -300,12 +325,12 @@ showLocker = function(view)
 		if photo then
 			local holder = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(cw, 196), Position = UDim2.fromOffset(x, y),
 				Rotation = (slot % 2 == 0) and 2 or -2, ZIndex = 22 }, inside)
-			photoCard(holder, photo, cw, 23)
+			photoCard(holder, photo, cw, 23, view.frame)
 			-- a strip of tape
 			make("Frame", { Size = UDim2.fromOffset(60, 14), Position = UDim2.new(0.5, -30, 0, -6), BackgroundColor3 = Color3.fromRGB(250, 240, 180),
 				BackgroundTransparency = 0.2, ZIndex = 28 }, holder)
 			holder.Activated:Connect(function()
-				if view.mine then showAlbum(slot) else bigPhoto(photo) end
+				if view.mine then showAlbum(slot) else bigPhoto(photo, false, view.frame) end
 			end)
 			if view.mine then
 				button(holder, "Unpin", { Size = UDim2.fromOffset(64, 24), Position = UDim2.new(1, -66, 0, 4), BackgroundColor3 = MAROON, ZIndex = 29 }, function()
@@ -349,23 +374,52 @@ end
 
 showMyAlbum = function()
 	local album = ask("Album") or {}
+	state = ask("GetState") or state
 	local max = (state and state.albumMax) or Config.ALBUM_MAX
-	local panel = openModal(840, 600, string.format("📒  My Album  •  %d / %d photos", #album, max))
+	local myFrame = state and state.frame or "Classic"
+	local panel = openModal(840, 640, string.format("📒  My Album  •  %d / %d photos", #album, max))
 	text(panel, "Your photos stay here until you delete them. Click a photo to see it bigger.", { Size = UDim2.new(1, -40, 0, 16),
 		Position = UDim2.fromOffset(20, 50), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(214, 200, 225), ZIndex = 22 })
+	-- photo frames (Yearbook Pro)
+	local pro = Passes.Has(player, "YearbookPro")
+	local frameRow = make("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.fromOffset(18, 74), BackgroundTransparency = 1, ZIndex = 22 }, panel)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center }, frameRow)
+	text(frameRow, pro and "🖼 Frame:" or "🖼 Frames:", { Size = UDim2.fromOffset(76, 22), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0,
+		TextColor3 = GOLD, ZIndex = 22 })
+	for i, f in ipairs(Passes.FRAMES) do
+		local locked = not f.Free and not pro
+		local chip = button(frameRow, (locked and "🔒 " or "") .. f.Name, { Size = UDim2.fromOffset(98, 28), LayoutOrder = i, BackgroundColor3 = f.Bg,
+			TextColor3 = f.Dark and CREAM or DEEP, ZIndex = 23 }, function()
+			if locked then
+				toast("📒 Photo frames come with Yearbook Pro (also 150 album photos).", "info", 4)
+				promptPass("YearbookPro")
+				return
+			end
+			if myFrame == f.Id then return end
+			local ok, newState = ask("SetFrame", f.Id)
+			if ok then
+				state = newState or state
+				showMyAlbum()
+			else
+				toast(newState or "Couldn't change the frame.", "alert")
+			end
+		end)
+		stroke(chip, myFrame == f.Id and GOLD or (f.Line or Color3.fromRGB(150, 140, 130)), myFrame == f.Id and 3 or 1)
+	end
 	if #album == 0 then
 		text(panel, "Your album is empty.\nTake a photo at the Then & Now Photobooth in the lobby!", { Size = UDim2.new(1, -60, 0, 90),
-			Position = UDim2.fromOffset(30, 220), Font = Enum.Font.GothamMedium, ZIndex = 22 })
+			Position = UDim2.fromOffset(30, 240), Font = Enum.Font.GothamMedium, ZIndex = 22 })
 		return
 	end
-	local scroll = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -88), Position = UDim2.fromOffset(18, 76), BackgroundTransparency = 1,
+	local scroll = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -124), Position = UDim2.fromOffset(18, 112), BackgroundTransparency = 1,
 		ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 22 }, panel)
 	make("UIGridLayout", { CellSize = UDim2.fromOffset(250, 236), CellPadding = UDim2.fromOffset(14, 14), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
 	for i = #album, 1, -1 do   -- newest first
 		local photo = album[i]
 		local cell = make("Frame", { BackgroundTransparency = 1, LayoutOrder = #album - i, ZIndex = 22 }, scroll)
 		local holder = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(250, 196), ZIndex = 22 }, cell)
-		photoCard(holder, photo, 250, 23)
+		photoCard(holder, photo, 250, 23, myFrame)
 		holder.Activated:Connect(function() bigPhoto(photo, true) end)
 		button(cell, "🗑  Delete", { Size = UDim2.fromOffset(120, 30), Position = UDim2.new(1, -120, 1, -32), BackgroundColor3 = MAROON, ZIndex = 23 }, function()
 			confirmDelete(panel, function()
@@ -430,8 +484,9 @@ end
 ------------------------------------------------------------------------
 -- Left-side buttons
 ------------------------------------------------------------------------
-local hud = make("Frame", { Size = UDim2.fromOffset(150, 210), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
-	BackgroundTransparency = 1 }, gui)
+-- other scripts (music, dev panel) also put their buttons in this list
+local hud = make("Frame", { Name = "Hud", Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), BackgroundTransparency = 1 }, gui)
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, hud)
 
 -- Batch Level card: your level and how full the bar to the next level is
@@ -461,8 +516,9 @@ end
 refreshLevel()
 
 -- "+10 BP" floats up next to the level card
-local function floatPoints(amount)
-	local f = text(levelCard, "+" .. amount .. " BP", { Size = UDim2.fromOffset(90, 22), AnchorPoint = Vector2.new(0, 0.5),
+local function floatPoints(amount, reason)
+	local doubled = reason ~= "Dev" and Passes.BPMultiplier(player) > 1
+	local f = text(levelCard, "+" .. amount .. " BP" .. (doubled and " ⚡2x" or ""), { Size = UDim2.fromOffset(140, 22), AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(1, 8, 0.5, 0), TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = GOLD, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.3, ZIndex = 30 })
 	TweenService:Create(f, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { Position = f.Position - UDim2.fromOffset(0, 40), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
@@ -480,6 +536,95 @@ local albumBtn = button(hud, "My Album", { Size = UDim2.fromOffset(150, 46), Lay
 	showMyAlbum()
 end)
 stroke(albumBtn, GOLD, 2)
+
+------------------------------------------------------------------------
+-- Reunion Shop (Game Passes from PassConfig)
+------------------------------------------------------------------------
+local shopPanel
+local function showShop()
+	local panel = openModal(860, 570, "🛒  Reunion Shop")
+	shopPanel = panel
+	text(panel, "Passes are yours forever. Everything else in the game stays free for everyone!", { Size = UDim2.new(1, -40, 0, 16),
+		Position = UDim2.fromOffset(20, 50), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(214, 200, 225), ZIndex = 22 })
+	local grid = make("Frame", { Size = UDim2.new(1, -36, 0, 384), Position = UDim2.fromOffset(18, 76), BackgroundTransparency = 1, ZIndex = 22 }, panel)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(404, 186), CellPadding = UDim2.fromOffset(16, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for i, pass in ipairs(Passes.PASSES) do
+		local card = make("Frame", { BackgroundColor3 = Color3.fromRGB(62, 46, 100), LayoutOrder = i, ZIndex = 22 }, grid)
+		corner(card, 12)
+		stroke(card, pass.Color, 2)
+		text(card, pass.Icon, { Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(12, 12), ZIndex = 23 })
+		text(card, pass.Name, { Size = UDim2.new(1, -200, 0, 26), Position = UDim2.fromOffset(74, 12), TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = pass.Color, Font = Enum.Font.GothamBlack, ZIndex = 23 })
+		text(card, "R$ " .. pass.Price, { Size = UDim2.fromOffset(100, 22), Position = UDim2.new(1, -112, 0, 14), TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = GOLD, ZIndex = 23 })
+		text(card, "• " .. table.concat(pass.Perks, "\n• "), { Size = UDim2.new(1, -88, 0, 84), Position = UDim2.fromOffset(74, 42),
+			TextScaled = false, TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+			Font = Enum.Font.Gotham, TextColor3 = Color3.fromRGB(232, 226, 245), ZIndex = 23 })
+		local owned = Passes.Has(player, pass.Key)
+		local included = pass.IncludedIn and Passes.Has(player, pass.IncludedIn)
+		local label, color, canBuy
+		if owned then
+			label, color = "✓ Owned", Color3.fromRGB(46, 110, 70)
+		elseif included then
+			label, color = "✓ Included in VIP", Color3.fromRGB(46, 110, 70)
+		elseif pass.Id == 0 then
+			label, color = "Coming soon", Color3.fromRGB(90, 84, 104)
+		else
+			label, color, canBuy = "Buy  •  R$ " .. pass.Price, Color3.fromRGB(36, 150, 80), true
+		end
+		local b = button(card, label, { Size = UDim2.fromOffset(190, 38), Position = UDim2.new(1, -202, 1, -48), BackgroundColor3 = color,
+			AutoButtonColor = canBuy == true, ZIndex = 23 }, function()
+			if canBuy then promptPass(pass.Key) end
+		end)
+		if canBuy then stroke(b, GOLD, 2) end
+	end
+	local row = make("Frame", { Size = UDim2.new(1, -36, 0, 70), Position = UDim2.new(0, 18, 1, -84), BackgroundColor3 = Color3.fromRGB(36, 84, 78), ZIndex = 22 }, panel)
+	corner(row, 12)
+	stroke(row, Color3.fromRGB(120, 210, 180), 2)
+	text(row, "🎓  Private Reunion Server", { Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 8), TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(170, 240, 210), Font = Enum.Font.GothamBlack, ZIndex = 23 })
+	text(row, "Host your real batch's reunion with only your classmates! On the game's Roblox page, open Servers > Create Private Server.",
+		{ Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 34), TextScaled = false, TextSize = 15, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.Gotham, TextColor3 = WHITE, ZIndex = 23 })
+end
+
+local shopBtn = button(hud, "🛒 Shop", { Size = UDim2.fromOffset(150, 46), LayoutOrder = 4, BackgroundColor3 = Color3.fromRGB(36, 130, 76) }, showShop)
+stroke(shopBtn, GOLD, 2)
+
+-- a pass was bought (or finished loading): update the shop and my album size
+for _, pass in ipairs(Passes.PASSES) do
+	player:GetAttributeChangedSignal(Passes.Attr(pass.Key)):Connect(function()
+		state = ask("GetState") or state
+		if shopPanel and shopPanel.Parent and modal.Visible then showShop() end
+	end)
+end
+
+------------------------------------------------------------------------
+-- Private Reunion Server banner
+------------------------------------------------------------------------
+local hostBanner
+local function showHost()
+	local host = passFolder:GetAttribute("PrivateHost")
+	if not host or hostBanner then return end
+	hostBanner = make("Frame", { Name = "PrivateReunion", Size = UDim2.fromOffset(380, 30), AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8), BackgroundColor3 = Color3.fromRGB(36, 84, 78), BackgroundTransparency = 0.1, ZIndex = 15 }, gui)
+	corner(hostBanner, 15)
+	stroke(hostBanner, GOLD, 2)
+	text(hostBanner, "🎓 Private Reunion  •  hosted by " .. host, { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), ZIndex = 16 })
+	toast("🎓 Welcome to " .. host .. "'s private reunion! Only invited batchmates are here.", "good", 7)
+end
+passFolder:GetAttributeChangedSignal("PrivateHost"):Connect(showHost)
+task.spawn(showHost)
+
+-- the VIP elevator: fade to black and back
+local fader = make("Frame", { Name = "Fader", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+	ZIndex = 100, Active = false }, gui)
+local function fade()
+	TweenService:Create(fader, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
+	task.delay(0.7, function()
+		TweenService:Create(fader, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+	end)
+end
 
 ------------------------------------------------------------------------
 -- Photobooth panel (shows while you stand on the booth stage)
@@ -866,7 +1011,9 @@ Event.OnClientEvent:Connect(function(kind, a, b)
 		if t then toast("NEW LEGEND TITLE: " .. t.Name .. "!  Press Titles to wear it.", "title", 6) end
 		state = ask("GetState") or state
 	elseif kind == "BP" then
-		floatPoints(a)
+		floatPoints(a, b)
+	elseif kind == "Fade" then
+		fade()
 	elseif kind == "LevelUp" then
 		toast("⭐ LEVEL UP!  You are now Batch Level " .. tostring(a) .. "!", "title", 5)
 		levelCard.BackgroundColor3 = Color3.fromRGB(150, 105, 25)

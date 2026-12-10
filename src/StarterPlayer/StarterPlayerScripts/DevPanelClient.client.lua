@@ -69,6 +69,17 @@ local devButton = new("TextButton", { Name = "DevButton", AnchorPoint = Vector2.
 round(devButton, 10)
 new("UIStroke", { Color = GOLD, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, devButton)
 new("UIPadding", { PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7) }, devButton)
+-- join the button list on the left (LegendsClient's Hud), so buttons never overlap
+task.spawn(function()
+	local legends = player.PlayerGui:WaitForChild("LegendsGui", 20)
+	local hud = legends and legends:WaitForChild("Hud", 10)
+	if hud and devButton.Parent then
+		devButton.AnchorPoint = Vector2.new(0, 0)
+		devButton.Position = UDim2.new()
+		devButton.LayoutOrder = 20
+		devButton.Parent = hud
+	end
+end)
 
 local panel = new("Frame", { Name = "DevPanel", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 182, 0.5, 0),
 	Size = UDim2.fromOffset(330, 470), BackgroundColor3 = PLUM, Visible = false }, gui)

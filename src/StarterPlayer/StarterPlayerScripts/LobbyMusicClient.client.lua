@@ -218,6 +218,18 @@ local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(222, 178,
 stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; stroke.Parent = button
 local pad = Instance.new("UIPadding"); pad.PaddingTop = UDim.new(0, 8); pad.PaddingBottom = UDim.new(0, 8); pad.Parent = button
 
+-- join the button list on the left (LegendsClient's Hud), so buttons never overlap
+task.spawn(function()
+	local legends = player.PlayerGui:WaitForChild("LegendsGui", 20)
+	local hud = legends and legends:WaitForChild("Hud", 10)
+	if hud then
+		button.AnchorPoint = Vector2.new(0, 0)
+		button.Position = UDim2.new()
+		button.LayoutOrder = 10
+		button.Parent = hud
+	end
+end)
+
 local function refreshButton()
 	button.Text = musicOn and "♪ Music: On" or "♪ Music: Off"
 	button.BackgroundColor3 = musicOn and Color3.fromRGB(60, 90, 140) or Color3.fromRGB(80, 80, 90)
