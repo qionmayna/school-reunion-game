@@ -28,10 +28,13 @@ local ZONES = {
 	Lobby = {
 		-- the front building with the spawn, plus the front yard
 		Min = Vector3.new(-33, -10, 59), Max = Vector3.new(33, 60, 141),
-		Volume = 0.3,
+		Volume = 0.32,
+		-- lively, feel-good "welcome back, batchmates!" songs for the reunion homecoming
 		Tracks = {
-			{ Id = 75731310700627, Name = "Sunny Side" },
-			{ Id = 121626073601812, Name = "Sunshine Strum" },
+			{ Id = 1839029545, Name = "Happy Friends" },
+			{ Id = 1835421366, Name = "Party" },
+			{ Id = 1840144398, Name = "Smile!" },
+			{ Id = 1842576480, Name = "Funky Party" },
 		},
 	},
 	Canteen = {

@@ -84,10 +84,59 @@ local function sign(parent, text, pos, w, h, bg, textColor, font, transparentBg)
 end
 
 ------------------------------------------------------------------------
--- DISPLAY CHARACTER: a Roblox-style figure (R6 proportions: legs 1x2x1,
--- torso 2x2x1, arms 1x2x1, classic head) wearing a uniform made of parts.
+-- DISPLAY CHARACTER: a real modern Roblox avatar (R15, a free Roblox
+-- "Base Body" with a moving head, plus free Roblox hair) wearing the
+-- uniform's uploaded shirt and pants. Body, skin and hair come from
+-- OutfitCatalog.Looks, so "Wear Complete Look" gives players the same look.
 -- It faces the room (+X). Its parts can't be bumped into or clicked.
 ------------------------------------------------------------------------
+-- (a fresh copy, so Studio never uses an older saved version of the catalog)
+local Catalog = require(game:GetService("ReplicatedStorage"):WaitForChild("UniformGallery"):WaitForChild("OutfitCatalog"):Clone())
+
+local function realCharacter(parent, d, cz)
+	local look = Catalog.GetLook(d.id)
+	local outfit = Catalog.Get(d.id)
+	local desc = Catalog.ApplyLook(Instance.new("HumanoidDescription"), look)
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	m.Name = "Display_" .. d.id
+	m:SetAttribute("OutfitId", d.id)
+	m:SetAttribute("IsDisplayCharacter", true)
+	local animate = m:FindFirstChild("Animate")
+	if animate then animate:Destroy() end
+	local hum = m:FindFirstChildOfClass("Humanoid")
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.BreakJointsOnDeath = false
+	hum.RequiresNeck = false
+	if outfit then
+		local shirt = Instance.new("Shirt")
+		shirt.Name = "UniformShirt"
+		shirt.ShirtTemplate = "rbxassetid://" .. outfit.ShirtTemplate
+		shirt.Parent = m
+		local pants = Instance.new("Pants")
+		pants.Name = "UniformPants"
+		pants.PantsTemplate = "rbxassetid://" .. outfit.PantsTemplate
+		pants.Parent = m
+	end
+	-- stand on the platform, facing the room
+	local root = m:FindFirstChild("HumanoidRootPart")
+	local y = Y0 + hum.HipHeight + root.Size.Y / 2
+	m:PivotTo(CFrame.lookAt(Vector3.new(-26.3, y, cz), Vector3.new(0, y, cz)))
+	-- only the root is anchored: the joints hold the rest of the body in place
+	-- (anchoring every part would freeze them before the joints line them up)
+	root.Anchored = true
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
+-- (the old blocky display character, kept for reference; no longer used)
 local function displayCharacter(parent, d, cz)
 	local cx = -26.3
 	local m = Instance.new("Model")
@@ -412,7 +461,7 @@ function M.build()
 		for i, d in ipairs(bay.chars) do
 			order += 1
 			local cz = zc + (i == 1 and 2.3 or -2.3)
-			local model = displayCharacter(bm, d, cz)
+			local model = realCharacter(bm, d, cz)
 			roundPlatform(bm, -26.3, cz)
 			local st = part{ Name = "UniformStation_" .. d.id, Size = Vector3.new(2, 4, 3), Position = Vector3.new(-23.4, FT + 2.5, cz), Transparency = 1, Solid = false, Parent = stations }
 			st:SetAttribute("OutfitId", d.id)
@@ -440,6 +489,34 @@ function M.build()
 	local n = 0
 	for _, dsc in ipairs(g:GetDescendants()) do if dsc:IsA("BasePart") then n += 1 end end
 	return "Uniform Gallery built: " .. n .. " parts, " .. order .. " display characters."
+end
+
+-- Swaps only the 8 display characters for fresh real avatars (keeps the rest of the gallery).
+-- Run:  require(game.ServerStorage.MapTools.UniformGalleryBuilder:Clone()).swapCharacters()
+function M.swapCharacters()
+	local lobby = workspace.School:FindFirstChild("Lobby")
+	local gallery = lobby and lobby:FindFirstChild("UniformGallery")
+	if not gallery then return "No Uniform Gallery found." end
+	local done = 0
+	for _, bay in ipairs(BAYS) do
+		for _, d in ipairs(bay.chars) do
+			local old
+			for _, x in ipairs(gallery:GetDescendants()) do
+				if x:IsA("Model") and x.Name == "Display_" .. d.id then old = x break end
+			end
+			local station
+			for _, st in ipairs(workspace:GetDescendants()) do
+				if st.Name == "UniformStation_" .. d.id and st:FindFirstChild("Display") then station = st break end
+			end
+			if old and station then
+				local parent = old.Parent
+				old:Destroy()
+				station.Display.Value = realCharacter(parent, d, station.Position.Z)
+				done += 1
+			end
+		end
+	end
+	return "Swapped " .. done .. " display characters for real avatars."
 end
 
 return M

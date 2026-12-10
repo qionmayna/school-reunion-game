@@ -13,8 +13,8 @@
     (jackets, 3D pants) is taken off while the uniform is worn, because it
     would cover the uniform. Restore brings it all back.
   - The chosen uniform is put back on after respawning (this visit only).
-  - "Complete Look" also gives the display character's skin tone, the classic
-    blocky body and head, and its face/hair items when they are set in the catalog.
+  - "Complete Look" also gives the display character's modern R15 body and
+    moving head, skin tone, eyebrows, eyelashes and hair (see Catalog.Looks).
 ]]
 
 local Players = game:GetService("Players")
@@ -71,14 +71,11 @@ local function dress(player, outfit, look)
 	local keep = {}
 	for _, acc in ipairs(desc:GetAccessories(true)) do
 		if not acc.IsLayered then   -- 3D layered clothing always comes off (it would cover the uniform)
-			-- Complete Look: only the player's hair may stay, and only if the look has no hair of its own
-			if not look or (acc.AccessoryType == Enum.AccessoryType.Hair and (look.HairAccessoryId or 0) == 0) then
+			-- Complete Look: hats and other extras come off (the look brings its own hair)
+			if not look then
 				table.insert(keep, acc)
 			end
 		end
-	end
-	if look and (look.HairAccessoryId or 0) > 0 then
-		table.insert(keep, { AssetId = look.HairAccessoryId, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false })
 	end
 	for i, extra in ipairs(outfit.Accessories or {}) do
 		if (extra.AssetId or 0) > 0 then
@@ -91,12 +88,8 @@ local function dress(player, outfit, look)
 	desc.Pants = outfit.PantsAssetId or 0
 	desc.GraphicTShirt = 0
 	if look then
-		-- the display character's skin tone and the classic blocky Roblox body and head
-		for _, k in ipairs({ "HeadColor", "TorsoColor", "LeftArmColor", "RightArmColor", "LeftLegColor", "RightLegColor" }) do desc[k] = look.SkinColor end
-		for _, k in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do desc[k] = 0 end
-		desc.Face = look.FaceId or 0
-		desc.BodyTypeScale, desc.ProportionScale = 0, 0
-		desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
+		-- the display character's modern body, head, skin tone, eyebrows, eyelashes and hair
+		Catalog.ApplyLook(desc, look)
 	end
 
 	local ok, err = pcall(function() humanoid:ApplyDescription(desc) end)
