@@ -79,6 +79,36 @@ C.MOTTOS = {
 	"Proud batchmate, proud candidate.",
 }
 
+-- BATCHMATE CANDIDATES: friendly NPC classmates who are always on the ballot
+-- while a category has fewer than NPC_FILL real candidates, so even a player
+-- alone can vote. They can get votes but are NEVER crowned: the crown goes to
+-- the real candidate with the most votes. (Negative ids are never real players.)
+-- Head = a free Roblox-made head, shown as their picture.
+C.NPC_FILL = 4
+C.NPC_CANDIDATES = {
+	{ u = -101, n = "Aira (NPC)",   cat = "Muse",   m = 10, yr = 2012, Head = 12945228337 },
+	{ u = -102, n = "Bea (NPC)",    cat = "Muse",   m = 8,  yr = 2015, Head = 13253943097 },
+	{ u = -103, n = "Trish (NPC)",  cat = "Muse",   m = 4,  yr = 2010, Head = 12853000475 },
+	{ u = -201, n = "Paolo (NPC)",  cat = "Escort", m = 7,  yr = 2012, Head = 15093144795 },
+	{ u = -202, n = "Migs (NPC)",   cat = "Escort", m = 5,  yr = 2014, Head = 12778883791 },
+	{ u = -203, n = "Carlo (NPC)",  cat = "Escort", m = 11, yr = 2009, Head = 11822635053 },
+}
+
+function C.GetNpc(u)
+	if type(u) ~= "number" or u >= 0 then return nil end
+	for _, n in ipairs(C.NPC_CANDIDATES) do
+		if n.u == u then return n end
+	end
+	return nil
+end
+
+-- the picture for a candidate (players: their avatar; NPCs: their head)
+function C.Headshot(u)
+	local npc = C.GetNpc(u)
+	if npc then return "rbxthumb://type=Asset&id=" .. npc.Head .. "&w=150&h=150" end
+	return "rbxthumb://type=AvatarHeadShot&id=" .. tostring(u) .. "&w=150&h=150"
+end
+
 ------------------------------------------------------------------ time helpers
 local DAY = 86400
 local WEEK = 7 * DAY

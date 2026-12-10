@@ -205,7 +205,7 @@ local function drawBallot(cat)
 		round(row, 10)
 		new("UIStroke", { Color = c.Color, Thickness = 2, Transparency = 0.3 }, row)
 		local img = new("ImageLabel", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = CHIP,
-			Image = "rbxthumb://type=AvatarHeadShot&id=" .. e.u .. "&w=150&h=150" }, row)
+			Image = Config.Headshot(e.u) }, row)
 		round(img, 24)
 		label({ Position = UDim2.fromOffset(66, 8), Size = UDim2.new(1, -190, 0, 22), TextXAlignment = Enum.TextXAlignment.Left,
 			Text = e.n .. (e.yr and ("  •  Batch " .. e.yr) or "") }, row)

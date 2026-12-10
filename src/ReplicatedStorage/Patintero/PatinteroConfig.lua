@@ -8,7 +8,7 @@
 local Config = {}
 
 -- joining
-Config.MIN_PLAYERS = 4          -- players needed on the PATINTERO pad to start (2 vs 2)
+Config.MIN_PLAYERS = 1          -- players needed on the PATINTERO pad to start (bots fill the rest)
 Config.MAX_PLAYERS = 10         -- most players in one match (5 vs 5)
 Config.COUNTDOWN = 5            -- "5, 4, 3, 2, 1" before a match
 Config.INTERMISSION = 8         -- seconds between matches
@@ -50,8 +50,12 @@ Config.LINES = {
 	{ Name = "Line4", Axis = "X", Value = -16.2 },
 }
 
--- Testing alone in Studio: practice bots fill the match up to this many players.
--- Bots never appear in the real game. Set to 0 to turn them off.
-Config.STUDIO_FILL_TO = 6
+-- Bot batchmates fill the teams up to this many players, so you can play
+-- alone or with 1 or 2 friends. With this many real players, no bots join.
+-- Set to 0 to turn bots off (then MIN_PLAYERS real players are needed).
+Config.BOT_FILL_TO = 6
+Config.BOT_NAMES = { "Jun", "Aira", "Paolo", "Bea", "Migs", "Trish", "Carlo", "Joy", "Enzo", "Ria" }
+-- When real players are on the pad, wait this long for more to join before starting
+Config.SOLO_WAIT = 10
 
 return Config

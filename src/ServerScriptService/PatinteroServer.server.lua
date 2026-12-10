@@ -132,20 +132,55 @@ local function makeEntry(player)
 	return { Name = player.DisplayName, Player = player, Character = c, Humanoid = h, Root = root }
 end
 
--- practice bots, only when testing alone in Studio
+-- bot batchmates: they fill the teams so 1 to 5 players can always play.
+-- They wear the PE uniform (from the Uniform Gallery) and have a name tag.
 local BOT_SKINS = { Color3.fromRGB(224, 172, 128), Color3.fromRGB(198, 140, 100), Color3.fromRGB(240, 200, 160), Color3.fromRGB(160, 110, 80) }
+local PE_LOOKS = { "PERaglan", "PEStripe" }
+local catalogOk, Catalog = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("UniformGallery", 10):WaitForChild("OutfitCatalog", 10))
+end)
+local function lookTemplates(id)
+	if not catalogOk or type(Catalog) ~= "table" then return nil end
+	for _, list in pairs(Catalog) do
+		if type(list) == "table" then
+			local o = list[id]
+			if type(o) == "table" and o.ShirtTemplate then return o end
+			for _, v in pairs(list) do
+				if type(v) == "table" and v.Id == id and v.ShirtTemplate then return v end
+			end
+		end
+	end
+	return nil
+end
+local botNamesUsed = 0
 local function makeBot(i)
 	local desc = Instance.new("HumanoidDescription")
 	local skin = BOT_SKINS[(i - 1) % #BOT_SKINS + 1]
 	desc.HeadColor, desc.TorsoColor, desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor = skin, skin, skin, skin, skin, skin
 	local ok, model = pcall(function() return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15) end)
 	if not ok or not model then return nil end
-	model.Name = "DashBot" .. i
+	botNamesUsed += 1
+	local name = "Batchmate " .. Config.BOT_NAMES[(botNamesUsed - 1) % #Config.BOT_NAMES + 1]
+	model.Name = name
+	local look = lookTemplates(PE_LOOKS[(i - 1) % #PE_LOOKS + 1])
+	if look then
+		local shirt = Instance.new("Shirt")
+		shirt.ShirtTemplate = "rbxassetid://" .. tostring(look.ShirtTemplate)
+		shirt.Parent = model
+		local pants = Instance.new("Pants")
+		pants.PantsTemplate = "rbxassetid://" .. tostring(look.PantsTemplate)
+		pants.Parent = model
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayName = name
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+	end
 	model:PivotTo(CFrame.new(-15 - i * 2, Y, -100))
 	model.Parent = workspace
 	local root = model:FindFirstChild("HumanoidRootPart")
 	pcall(function() root:SetNetworkOwner(nil) end)
-	return { Name = model.Name, Bot = true, Character = model, Humanoid = model:FindFirstChildOfClass("Humanoid"), Root = root }
+	return { Name = name, Bot = true, Character = model, Humanoid = hum, Root = root }
 end
 
 local function waitingPlayers()
@@ -163,8 +198,8 @@ local function waitingPlayers()
 end
 
 local function playersNeeded()
-	if RunService:IsStudio() and Config.STUDIO_FILL_TO > 0 then return 1 end
-	return Config.MIN_PLAYERS
+	if (Config.BOT_FILL_TO or 0) > 0 then return math.max(1, Config.MIN_PLAYERS) end
+	return math.max(4, Config.MIN_PLAYERS)
 end
 
 -- send someone off the field to the side of the join pad
@@ -391,9 +426,14 @@ local function runMatch(playerList)
 		local e = makeEntry(p)
 		if e then table.insert(m.Entries, e) end
 	end
-	if RunService:IsStudio() then
+	do
+		-- bot batchmates fill the empty spots (and keep the teams even)
+		local fillTo = math.min(Config.BOT_FILL_TO or 0, Config.MAX_PLAYERS)
+		if #m.Entries > fillTo and #m.Entries % 2 == 1 and #m.Entries < Config.MAX_PLAYERS and fillTo > 0 then
+			fillTo = #m.Entries + 1
+		end
 		local i = 0
-		while #m.Entries < math.min(Config.STUDIO_FILL_TO, Config.MAX_PLAYERS) do
+		while #m.Entries < fillTo do
 			i += 1
 			local b = makeBot(i)
 			if not b then break end
@@ -474,7 +514,18 @@ local function gameLoop()
 		local need = playersNeeded()
 		if #waiting >= need then
 			local cancelled = false
+			-- give friends a moment to join before bot batchmates fill the teams
+			if #waiting < (Config.BOT_FILL_TO or 0) and (Config.SOLO_WAIT or 0) > 0 then
+				for s = Config.SOLO_WAIT, 1, -1 do
+					waiting = waitingPlayers()
+					if #waiting < playersNeeded() then cancelled = true break end
+					if #waiting >= (Config.BOT_FILL_TO or 0) then break end
+					setStatus(("Waiting for batchmates (%d)... bots fill the teams in %d"):format(#waiting, s), s)
+					task.wait(1)
+				end
+			end
 			for s = Config.COUNTDOWN, 1, -1 do
+				if cancelled then break end
 				waiting = waitingPlayers()
 				if #waiting < playersNeeded() then cancelled = true break end
 				setStatus("Patintero Dash starts in " .. s .. "...  Stay on the pad!", s)

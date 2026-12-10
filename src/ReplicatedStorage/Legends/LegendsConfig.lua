@@ -128,11 +128,68 @@ Config.TITLES = {
 	{ Id = "SlamBookStar",    Name = "Slam Book Star",   Color = Color3.fromRGB(255, 165, 215), Desc = "Write in the Slam Book 3 times.", Stat = "SlamEntries", Goal = 3 },
 	-- Cleaners' Duty title (run by CleanersDutyServer)
 	{ Id = "CleanerOfTheYear", Name = "Cleaner of the Year", Color = Color3.fromRGB(150, 225, 160), Desc = "Help pass Ma'am Rosa's room check on Cleaners' Duty 3 times.", Stat = "CleanDuties", Goal = 3 },
+	-- covered court basketball (run by BasketballServer)
+	{ Id = "HoopLegend",      Name = "Hoop Legend",      Color = Color3.fromRGB(255, 140, 50),  Desc = "Score 25 baskets at the covered court.", Stat = "Buckets", Goal = 25 },
+	-- coming back day after day
+	{ Id = "LoyalBatchmate",  Name = "Loyal Batchmate",  Color = Color3.fromRGB(255, 225, 140), Desc = "Come back 7 days in a row (daily reward streak).", Stat = "BestStreak", Goal = 7 },
+	-- Batch Levels (every activity gives Batch Points)
+	{ Id = "HonorStudent",    Name = "Honor Student",    Color = Color3.fromRGB(160, 230, 255), Desc = "Reach Batch Level 5.", Stat = "Level", Goal = 5 },
+	{ Id = "BatchOfficer",    Name = "Batch Officer",    Color = Color3.fromRGB(120, 200, 255), Desc = "Reach Batch Level 10.", Stat = "Level", Goal = 10 },
+	{ Id = "BatchPresident",  Name = "Batch President",  Color = Color3.fromRGB(255, 200, 80),  Desc = "Reach Batch Level 20.", Stat = "Level", Goal = 20 },
+	{ Id = "Valedictorian",   Name = "Valedictorian",    Color = Color3.fromRGB(255, 230, 120), Desc = "Reach Batch Level 35.", Stat = "Level", Goal = 35 },
+	{ Id = "HallOfFamer",     Name = "Hall of Famer",    Color = Color3.fromRGB(255, 120, 200), Desc = "Reach Batch Level 50. A true Hallway Legend!", Stat = "Level", Goal = 50 },
 }
 
 function Config.GetTitle(id)
 	for _, t in ipairs(Config.TITLES) do if t.Id == id then return t end end
 	return nil
+end
+
+------------------------------------------------------------------------
+-- BATCH POINTS (BP) AND BATCH LEVELS
+-- Everything you do gives Batch Points. Points fill your Batch Level.
+------------------------------------------------------------------------
+-- points for each time a counter goes up by 1
+Config.POINTS = {
+	DashTrips = 10, DashTags = 8, DashWins = 25, DashRounds = 10,      -- Patintero Dash
+	BooksReturned = 4, QuietWins = 20,                                -- Quiet Please!
+	MemoryCorrect = 3, MemoryPasses = 15, SlamEntries = 10,            -- Guidance Office
+	FoodOrders = 5, TableMeals = 10,                                   -- Canteen
+	Photos = 10, SillyPhotos = 5,                                      -- Photobooth
+	ChoresDone = 3, CleanDuties = 25,                                  -- Cleaners' Duty
+	Buckets = 5,                                                       -- Basketball
+	DanceMinutes = 5, RunwayWalks = 15, PageantVotes = 15,             -- Party and Pageant
+}
+-- points for something NEW in a collection (a new food, a new uniform...)
+Config.SET_POINTS = { Foods = 15, Outfits = 15, Areas = 20, Friends = 20, CanteenChats = 10 }
+
+-- Batch Points needed to go from level L to level L+1
+function Config.PointsForLevel(level)
+	return 100 + 50 * (level - 1)
+end
+
+-- level, points into this level, points needed for the next one
+function Config.LevelFromPoints(bp)
+	local level, left = 1, math.max(0, math.floor(bp or 0))
+	while left >= Config.PointsForLevel(level) and level < 999 do
+		left -= Config.PointsForLevel(level)
+		level += 1
+	end
+	return level, left, Config.PointsForLevel(level)
+end
+
+-- DAILY REWARD: come back every day. The streak grows up to 7 days.
+Config.DAILY_BASE = 50          -- day 1
+Config.DAILY_STEP = 25          -- + this for every day of the streak
+Config.DAILY_MAX_STREAK = 7     -- day 7 and after: 50 + 6 * 25 = 200 BP
+Config.DAILY_TZ_HOURS = 8       -- a new day starts at midnight Philippine time
+
+function Config.DayNumber(t)
+	return math.floor(((t or os.time()) + Config.DAILY_TZ_HOURS * 3600) / 86400)
+end
+
+function Config.DailyReward(streak)
+	return Config.DAILY_BASE + Config.DAILY_STEP * (math.min(streak, Config.DAILY_MAX_STREAK) - 1)
 end
 
 return Config

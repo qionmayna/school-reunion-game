@@ -87,13 +87,27 @@ end
 
 local function newProfile()
 	return { v = 1, locker = 0, album = {}, pins = emptyPins(), title = Config.DEFAULT_TITLE,
-		earned = { [Config.DEFAULT_TITLE] = true }, stats = {}, sets = {}, batchYear = Config.DEFAULT_BATCH_YEAR }
+		earned = { [Config.DEFAULT_TITLE] = true }, stats = {}, sets = {}, batchYear = Config.DEFAULT_BATCH_YEAR,
+		bp = 0, daily = { d = 0, s = 0 } }
 end
 
 -- makes sure every field exists (older saves may miss some)
 local function tidy(p)
 	local fresh = newProfile()
 	if type(p) ~= "table" then return fresh end
+	if p.bp == nil then
+		-- a save from before Batch Points: count the points for what was already done
+		local bp = 0
+		for stat, n in pairs(type(p.stats) == "table" and p.stats or {}) do
+			if Config.POINTS[stat] and type(n) == "number" then bp += Config.POINTS[stat] * n end
+		end
+		for set, items in pairs(type(p.sets) == "table" and p.sets or {}) do
+			if Config.SET_POINTS[set] and type(items) == "table" then
+				for _ in pairs(items) do bp += Config.SET_POINTS[set] end
+			end
+		end
+		p.bp = math.floor(bp)
+	end
 	for k, v in pairs(fresh) do if type(p[k]) ~= type(v) then p[k] = v end end
 	for i = 1, Config.LOCKER_SLOTS do if type(p.pins[i]) ~= "string" then p.pins[i] = "" end end
 	p.earned[Config.DEFAULT_TITLE] = true
@@ -200,7 +214,8 @@ local function showTitle(player)
 		label.Parent = gui
 		gui.Parent = head
 	end
-	gui.TitleText.Text = "★ " .. t.Name .. " ★"
+	local level = player:GetAttribute("BatchLevel")
+	gui.TitleText.Text = "★ " .. t.Name .. " ★" .. (level and ("  Lv " .. level) or "")
 	gui.TitleText.TextColor3 = t.Color
 end
 
@@ -221,19 +236,64 @@ local function checkTitles(player)
 	player:SetAttribute("TitlesEarned", n)
 end
 
+local function setStatMax(player, stat, n)
+	local p = profiles[player]
+	if not p then return end
+	if n > (p.stats[stat] or 0) then p.stats[stat] = n end
+	checkTitles(player)
+end
+
+------------------------------------------------------------------------
+-- Batch Points and Batch Levels (see LegendsConfig)
+------------------------------------------------------------------------
+-- shows your level on the player list and on your character (the screens read the attributes)
+local function showLevel(player)
+	local p = profiles[player]
+	if not p then return end
+	local level, into, need = Config.LevelFromPoints(p.bp)
+	player:SetAttribute("BatchPoints", p.bp)
+	player:SetAttribute("BatchLevel", level)
+	player:SetAttribute("LevelInto", into)
+	player:SetAttribute("LevelNeed", need)
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+	local lv = stats:FindFirstChild("Level")
+	if not lv then
+		lv = Instance.new("IntValue")
+		lv.Name = "Level"
+		lv.Parent = stats
+	end
+	lv.Value = level
+	return level
+end
+
+local function giveBP(player, amount, reason)
+	local p = profiles[player]
+	if not p or not amount or amount <= 0 then return end
+	local before = Config.LevelFromPoints(p.bp)
+	p.bp += math.floor(amount)
+	local after = showLevel(player)
+	Event:FireClient(player, "BP", math.floor(amount), reason)
+	if after > before then
+		setStatMax(player, "Level", after)
+		Event:FireClient(player, "LevelUp", after)
+		showTitle(player)
+		saveSoon(player)
+	end
+end
+
 local function addStat(player, stat, n)
 	progress:Fire(player, stat, n or 1)
 	local p = profiles[player]
 	if not p then return end
 	p.stats[stat] = (p.stats[stat] or 0) + (n or 1)
 	checkTitles(player)
-end
-
-local function setStatMax(player, stat, n)
-	local p = profiles[player]
-	if not p then return end
-	if n > (p.stats[stat] or 0) then p.stats[stat] = n end
-	checkTitles(player)
+	local each = Config.POINTS[stat]
+	if each then giveBP(player, each * (n or 1), stat) end
 end
 
 local function addToSet(player, set, item)
@@ -244,6 +304,27 @@ local function addToSet(player, set, item)
 	if p.sets[set][item] then return end
 	p.sets[set][item] = true
 	checkTitles(player)
+	local pts = Config.SET_POINTS[set]
+	if pts then giveBP(player, pts, set) end
+end
+
+-- the daily reward: once per day (Philippine time), bigger with every day in a row
+local function dailyReward(player)
+	local p = profiles[player]
+	if not p then return end
+	local today = Config.DayNumber()
+	local d = p.daily
+	if d.d == today then return end
+	d.s = (d.d == today - 1) and (d.s + 1) or 1
+	d.d = today
+	local amount = Config.DailyReward(d.s)
+	setStatMax(player, "BestStreak", d.s)
+	task.delay(4, function()
+		if not player.Parent then return end
+		Event:FireClient(player, "Daily", amount, d.s)
+		giveBP(player, amount, "Daily")
+	end)
+	saveSoon(player)
 end
 
 award.Event:Connect(function(player, kind, value)
@@ -538,7 +619,8 @@ local function stateFor(player)
 	local p = profiles[player]
 	if not p then return nil end
 	return {
-		locker = player:GetAttribute("LockerNo") or 0, title = p.title, earned = p.earned,
+		locker = player:GetAttribute("LockerNo") or 0, title = p.title, earned = p.earned, bp = p.bp,
+		streak = p.daily and p.daily.s or 0,
 		progress = progressTable(p), choice = getChoice(player), albumCount = #p.album, albumMax = Config.ALBUM_MAX,
 		saving = canSave[player] == true,
 	}
@@ -693,6 +775,9 @@ local function onPlayerAdded(player)
 	end
 	if cleaned then saveSoon(player) end
 	addToSet(player, "Days", os.date("!%Y-%m-%d"))
+	showLevel(player)
+	setStatMax(player, "Level", player:GetAttribute("BatchLevel") or 1)
+	dailyReward(player)
 	checkTitles(player)
 	-- get your saved locker back if nobody else has it
 	local no = profile.locker
@@ -729,8 +814,24 @@ devHook.OnInvoke = function(player, action)
 		-- titles come back from progress, so progress is cleared too
 		p.earned = { [Config.DEFAULT_TITLE] = true }
 		p.stats, p.sets = {}, {}
+		p.bp = 0
+		p.daily = { d = 0, s = 0 }
 		p.title = Config.DEFAULT_TITLE
+		showLevel(player)
 		showTitle(player)
+	elseif action == "AddBP" then
+		giveBP(player, 500, "Dev")
+	elseif action == "CleanTestItems" then
+		-- removes collection items made by automated tests (names starting with "Test")
+		for set, items in pairs(p.sets) do
+			for item in pairs(items) do
+				if tostring(item):find("^Test") then
+					items[item] = nil
+					p.bp = math.max(0, p.bp - (Config.SET_POINTS[set] or 0))
+				end
+			end
+		end
+		showLevel(player)
 	else
 		return false, "Unknown action"
 	end

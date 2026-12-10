@@ -285,6 +285,9 @@ local function launch(player, tool)
 				local points = dist > THREE_POINT and 3 or 2
 				buckets[player] = (buckets[player] or 0) + points
 				celebrate(hoop, player, points)
+				-- Legend Title "Hoop Legend" + Batch Points (a 3-pointer counts as 2 baskets)
+				local award = game:GetService("ServerStorage"):FindFirstChild("LegendsAward")
+				if award then award:Fire(player, "Buckets", points == 3 and 2 or 1) end
 				toast(player, ("🏀 %s! +%d  (Your points: %d)"):format(points == 3 and "Three-pointer" or "Score", points, buckets[player]))
 			end
 		end

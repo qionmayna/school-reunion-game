@@ -202,6 +202,8 @@ end)
 local infoCache = {}   -- [userId] = { info = table|false, at = os.clock() }
 
 local function getInfo(userId)
+	local npc = Config.GetNpc(userId)
+	if npc then return { n = npc.n, cat = npc.cat, m = npc.m, yr = npc.yr } end
 	local c = infoCache[userId]
 	if c and os.clock() - c.at < 300 then return c.info or nil end
 	if not infoStore then return nil end
@@ -282,6 +284,16 @@ local function fetchBallot(cat, force)
 			table.insert(list, { u = pl.UserId, n = i.n, m = i.m, yr = i.yr, v = 0 })
 		end
 	end
+	-- few real candidates? the batchmate NPCs join the ballot so there's always someone to vote for
+	local real = 0
+	for _, e in ipairs(list) do if e.u > 0 then real += 1 end end
+	if real < Config.NPC_FILL then
+		for _, npc in ipairs(Config.NPC_CANDIDATES) do
+			if npc.cat == cat and not seen[npc.u] then
+				table.insert(list, { u = npc.u, n = npc.n, m = npc.m, yr = npc.yr, v = 0 })
+			end
+		end
+	end
 	table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.n < b.n end)
 	ballots[cat] = { at = os.clock(), week = week, list = list }
 	fetching[cat] = nil
@@ -312,11 +324,16 @@ end
 local function winnerOf(week, cat)
 	local b = board(week, cat)
 	if not b then return nil end
-	local ok, page = retry(function() return b:GetSortedAsync(false, 1):GetCurrentPage() end, 3)
-	if not ok or not page[1] or (page[1].value or 0) < 1 then return nil end
-	local u = tonumber(page[1].key)
-	if not u then return nil end
-	return { u = u, n = nameOf(u), v = page[1].value }
+	-- the top REAL candidate wins (batchmate NPCs have negative ids and are never crowned)
+	local ok, page = retry(function() return b:GetSortedAsync(false, 10):GetCurrentPage() end, 3)
+	if not ok then return nil end
+	for _, entry in ipairs(page) do
+		local u = tonumber(entry.key)
+		if u and u > 0 and (entry.value or 0) >= 1 then
+			return { u = u, n = nameOf(u), v = entry.value }
+		end
+	end
+	return nil
 end
 
 local function setChampions()
@@ -504,7 +521,7 @@ local function surface(part, ppsd)
 end
 
 local function headshot(u)
-	return "rbxthumb://type=AvatarHeadShot&id=" .. u .. "&w=150&h=150"
+	return Config.Headshot(u)
 end
 
 local function screenPart(kind)
@@ -801,6 +818,7 @@ function handlers.Vote(player, cat, target)
 		table.sort(c.list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.n < b.n end)
 	end
 	task.spawn(drawTop3)
+	award(player, "PageantVotes", 1)
 	return true, "🗳 Your vote for " .. info.n .. " as " .. cat .. " is in! Thank you!", stateFor(player)
 end
 
@@ -932,11 +950,18 @@ end
 
 local startNext
 
+-- Batch Points and Legend progress (LegendsServer)
+local function award(player, stat, n)
+	local a = ServerStorage:FindFirstChild("LegendsAward")
+	if a and player and player.Parent then a:Fire(player, stat, n or 1) end
+end
+
 local function endRunway(token, finished)
 	if not runway or (token and runway.token ~= token) then return end
 	local r = runway
 	runway = nil
 	aimHeads(nil)
+	if finished == true then award(r.player, "RunwayWalks", 1) end
 	if r.player.Parent then
 		runwayTag(r.player, r.cat, false)
 		Event:FireClient(r.player, "RunwayStop")
@@ -1142,6 +1167,8 @@ end)
 
 local lastDraw = os.clock()
 local TICK = 2
+local danceAcc = {}   -- [player] = seconds danced toward the next Batch Points minute
+Players.PlayerRemoving:Connect(function(pl) danceAcc[pl] = nil end)
 while true do
 	task.wait(TICK)
 	-- the dance task: time spent dancing on the party floor
@@ -1149,6 +1176,14 @@ while true do
 		if pl.Parent then
 			rollDay(pl)
 			local dance = pl:GetAttribute("DanceId")
+			if dance and dance ~= "" then
+				-- every full minute of dancing gives Batch Points
+				danceAcc[pl] = (danceAcc[pl] or 0) + TICK
+				if danceAcc[pl] >= 60 then
+					danceAcc[pl] -= 60
+					award(pl, "DanceMinutes", 1)
+				end
+			end
 			if not p.done and dance and dance ~= "" then
 				p.dance += TICK
 				pl:SetAttribute("PageantDance", p.dance)

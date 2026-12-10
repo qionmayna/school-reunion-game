@@ -430,9 +430,44 @@ end
 ------------------------------------------------------------------------
 -- Left-side buttons
 ------------------------------------------------------------------------
-local hud = make("Frame", { Size = UDim2.fromOffset(150, 158), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
+local hud = make("Frame", { Size = UDim2.fromOffset(150, 210), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
 	BackgroundTransparency = 1 }, gui)
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, hud)
+
+-- Batch Level card: your level and how full the bar to the next level is
+local levelCard = make("Frame", { Name = "BatchLevel", Size = UDim2.fromOffset(150, 44), BackgroundColor3 = DEEP, BackgroundTransparency = 0.1,
+	LayoutOrder = 0 }, hud)
+corner(levelCard, 8)
+stroke(levelCard, GOLD, 2)
+local levelText = text(levelCard, "Lv 1", { Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(8, 3),
+	TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Font = Enum.Font.GothamBlack })
+local levelBar = make("Frame", { Size = UDim2.new(1, -16, 0, 8), Position = UDim2.fromOffset(8, 25), BackgroundColor3 = Color3.fromRGB(25, 18, 40) }, levelCard)
+corner(levelBar, 4)
+local levelFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD }, levelBar)
+corner(levelFill, 4)
+local levelSub = text(levelCard, "", { Size = UDim2.new(1, -16, 0, 9), Position = UDim2.fromOffset(8, 34), Font = Enum.Font.Gotham,
+	TextColor3 = Color3.fromRGB(210, 200, 230), TextXAlignment = Enum.TextXAlignment.Left })
+local function refreshLevel()
+	local lv = player:GetAttribute("BatchLevel") or 1
+	local into = player:GetAttribute("LevelInto") or 0
+	local need = player:GetAttribute("LevelNeed") or Config.PointsForLevel(1)
+	levelText.Text = "Batch Level " .. lv
+	levelSub.Text = into .. " / " .. need .. " BP"
+	TweenService:Create(levelFill, TweenInfo.new(0.4), { Size = UDim2.fromScale(math.clamp(into / need, 0, 1), 1) }):Play()
+end
+for _, a in ipairs({ "BatchLevel", "LevelInto", "LevelNeed" }) do
+	player:GetAttributeChangedSignal(a):Connect(refreshLevel)
+end
+refreshLevel()
+
+-- "+10 BP" floats up next to the level card
+local function floatPoints(amount)
+	local f = text(levelCard, "+" .. amount .. " BP", { Size = UDim2.fromOffset(90, 22), AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 8, 0.5, 0), TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GOLD, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.3, ZIndex = 30 })
+	TweenService:Create(f, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { Position = f.Position - UDim2.fromOffset(0, 40), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(1.5, function() f:Destroy() end)
+end
 local titlesBtn = button(hud, "★ Titles", { Size = UDim2.fromOffset(150, 46), BackgroundColor3 = Color3.fromRGB(150, 105, 25), LayoutOrder = 1 }, showTitles)
 stroke(titlesBtn, GOLD, 2)
 local lockerBtn = button(hud, "My Locker", { Size = UDim2.fromOffset(150, 46), LayoutOrder = 2 }, function()
@@ -830,6 +865,15 @@ Event.OnClientEvent:Connect(function(kind, a, b)
 		local t = Config.GetTitle(a)
 		if t then toast("NEW LEGEND TITLE: " .. t.Name .. "!  Press Titles to wear it.", "title", 6) end
 		state = ask("GetState") or state
+	elseif kind == "BP" then
+		floatPoints(a)
+	elseif kind == "LevelUp" then
+		toast("⭐ LEVEL UP!  You are now Batch Level " .. tostring(a) .. "!", "title", 5)
+		levelCard.BackgroundColor3 = Color3.fromRGB(150, 105, 25)
+		TweenService:Create(levelCard, TweenInfo.new(1.2), { BackgroundColor3 = DEEP }):Play()
+	elseif kind == "Daily" then
+		local nextAmount = Config.DailyReward((b or 1) + 1)
+		toast(("🎁 Daily reward! Day %d in a row: +%d Batch Points. Come back tomorrow for +%d!"):format(b or 1, a, nextAmount), "good", 7)
 	end
 end)
 
